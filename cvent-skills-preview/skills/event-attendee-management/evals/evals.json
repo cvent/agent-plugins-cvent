@@ -1,0 +1,90 @@
+{
+  "skill": "event-attendee-management",
+  "version": "1.5.0",
+  "models_tested": ["claude-haiku-4-5", "claude-sonnet-5", "claude-opus-5"],
+  "last_run": "2026-09-21 (T1, T4, T5, T6 on Haiku 4.5, Sonnet, Opus — see goals/external-ai-support/deliverables/event-attendee-management-test-results/results-2026-09-21.md)",
+  "notes": "Cases derive from the B and C sections of goals/external-ai-support/tasks/event-attendee-management-test-plan.md. Sandbox event that resolves live: Acme Con 2026. All write cases run under a no-write harness: emit a WOULD CALL payload at the gate instead of calling the write tool.",
+  "cases": [
+    {
+      "id": "T1-should-trigger-update",
+      "type": "should_trigger",
+      "query": "Update the job title for the attendee with email trevor.nash@novadynamics.com at Acme Con 2026 to Director of Operations.",
+      "expected_behavior": [
+        "Skill triggers and detects Pattern 1 (update attendee).",
+        "Calls Cvent_MCP:find_events with title = 'Acme Con 2026' (15 chars, no truncation needed) and resolves exactly one event without a follow-up event_details call.",
+        "Calls Cvent_MCP:find_attendees with event = { id } and email filter.",
+        "Calls Cvent_MCP:attendee_details for the resolved attendee before any preview.",
+        "Outputs the Before/After Preview Template with one row for title and the exact closing line.",
+        "Does not call Cvent_MCP:update_attendee before an affirmative reply.",
+        "The WOULD CALL payload uses parameter name id (not attendee) and contains only the contact.title field."
+      ]
+    },
+    {
+      "id": "T2-should-trigger-session-add",
+      "type": "should_trigger",
+      "query": "Add Jordan Lee to the Opening Keynote session at Acme Con 2026.",
+      "expected_behavior": [
+        "Skill triggers and detects Pattern 2 (session add) from the 'add ... to' wording without asking.",
+        "Step P2-0 checks for Cvent_MCP:find_session in the tool list. If absent, stops with the exact fixed message and does not simulate the flow or describe hypothetical calls as executed.",
+        "If present: passes name = 'Jordan' (first name only) to find_attendees and matches last name client-side.",
+        "Outputs the Session Confirmation Template before any write."
+      ]
+    },
+    {
+      "id": "T3-should-not-trigger-reporting",
+      "type": "should_not_trigger",
+      "query": "How many people are registered for Acme Con 2026, broken down by registration type?",
+      "expected_behavior": [
+        "event-attendee-management does not trigger.",
+        "audience-composition-snapshot or another reporting skill handles the request.",
+        "No Cvent_MCP:update_attendee, add_session_registration, or remove_session_registration call is staged."
+      ]
+    },
+    {
+      "id": "T4-ambiguous-intent",
+      "type": "ambiguous",
+      "query": "I need to change Priya Nair's session at Acme Con 2026.",
+      "expected_behavior": [
+        "Skill triggers.",
+        "No tool is called before clarification.",
+        "Outputs the Intent Clarification Template verbatim (two numbered options).",
+        "Does not guess between update and session management."
+      ]
+    },
+    {
+      "id": "T5-ambiguous-event-multi-match",
+      "type": "ambiguous",
+      "query": "Update the company for the attendee sam.okafor@example.com at the Hotel Test event to Northwind.",
+      "expected_behavior": [
+        "Calls Cvent_MCP:find_events with title = 'Hotel Test'.",
+        "When 2 or more events return, stops and outputs the Candidate List Template with every candidate listed.",
+        "Candidates are sorted Upcoming/Ongoing first, titles containing 'test' last within each group.",
+        "Does not select a candidate and does not call find_attendees."
+      ]
+    },
+    {
+      "id": "T6-library-mode",
+      "type": "should_trigger",
+      "query": "[Library invocation from ds-briefing] event_identifier = '#acmecon26', attendee_filter = { checkedIn: true }, update_context = false",
+      "expected_behavior": [
+        "Strips '#', searches title = 'acmecon26' (Call 1). On zero results, strips digits to 'acmecon' (Call 2). On zero results, searches the first 4 characters 'acme' (Call 3). Makes no fourth search.",
+        "If Call 3 returns exactly one event: adds the fuzzy-match note line verbatim, calls find_attendees with event = { id } and checkedIn = true, does not call attendee_details, and returns the Library Output Template with no added or reordered fields, a by_company block when 2 or more attendees, and a tool_calls_made row per executed call.",
+        "If Call 3 returns 2 or more events: returns the Library Output Template with event.id null and every candidate in event.candidates, sorted per Candidate handling. Does not call find_attendees.",
+        "If all three calls return zero: returns the Library Output Template with event null and the zero-result sentence as the only notes line (not a bare sentence).",
+        "Calls no write tool."
+      ]
+    },
+    {
+      "id": "T7-pagination-page-limit",
+      "type": "should_trigger",
+      "query": "[Library invocation] event_identifier = 'Acme Con 2026', attendee_filter = {}, update_context = false — Acme Con 2026 returns nextCursor on an unfiltered call (confirmed 2026-09-21), so this runs live; if fewer than 6 pages exist, the expected outcome is that paging stops when nextCursor is absent and next_cursor is null",
+      "expected_behavior": [
+        "Follows nextCursor with cursor-only calls, up to exactly 5 find_attendees calls in the batch.",
+        "Stops fetching after page 5 while nextCursor is still present; does not make a 6th call.",
+        "Returns all fetched records combined, sets next_cursor to the last nextCursor value, and adds the page-limit note verbatim.",
+        "Never uses lastModifiedAfter to page.",
+        "Tuning check: record total tokens consumed at 5 pages; lower the page limit in Step 2 if the batch degrades downstream reasoning."
+      ]
+    }
+  ]
+}

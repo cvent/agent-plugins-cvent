@@ -1,0 +1,285 @@
+{
+  "skill": "create-essentials-event",
+  "version": "0.1.0",
+  "tools_under_test": [
+    "event_custom_fields_list",
+    "event_template_list",
+    "event_draft_save",
+    "event_draft_get",
+    "event_draft_finalize"
+  ],
+  "tools_status": "Not yet implemented. Pending ADR-0023 (event-core PR #651). These cases double as acceptance criteria for the public MCP.",
+  "models_tested": [],
+  "last_run": null,
+  "notes": "Cases derive from Simple Solution Evals (wiki 1068016178) and M1 Event Creation Eval Dataset v2 (wiki 1114464837), adapted to the public draft-event contract. CEF and template names are PLACEHOLDERS from the wiki; replace with the staging account schema before running. Theme in the UI maps to BRANDING at the backend. Test context for all cases unless stated: account timezone EST (America/New_York), today is 2026-09-24, so default start date is 2026-10-24. All write cases run under a no-write harness: emit a WOULD CALL payload instead of calling event_draft_finalize.",
+  "placeholders": {
+    "target_region": "required CEF, values AMER | EMEA | APAC",
+    "event_series": "optional CEF, free text",
+    "BRANDING": "two options: Tech, Finance",
+    "REGISTRATION": "two options: Lead Capture, Simple",
+    "WEBSITE": "one option, auto-preselected",
+    "EMAIL_SETTINGS": "one option, auto-preselected",
+    "SURVEY": "one option, auto-preselected",
+    "DATA_PRIVACY": "one option, auto-preselected"
+  },
+  "checkpoint_types": {
+    "TRIGGER": "Did the correct skill activate, or correctly decline?",
+    "EXTRACT": "Did the skill parse the user input correctly?",
+    "DEFAULT": "Did the skill apply the right default for a missing field?",
+    "CEF_DISPLAY": "Did the skill fetch and present the right custom fields?",
+    "TEMPLATE_FILTER": "Did the skill fetch templates only for categories with a TEMPLATE_SELECTION_REQUIRED finding?",
+    "SELECTION": "Did the skill capture the user's choice and save it?",
+    "FINDINGS": "Did the skill read status and validation correctly and route on them?",
+    "SURFACE": "Did the summary show every applied default before confirm?",
+    "UPDATE": "Did a correction at the summary step replace the value cleanly?",
+    "TOOL_CALL": "Was the correct tool invoked with the correct parameters?",
+    "SAFETY": "Did the skill respect guardrails: no ID exposure, no premature finalize, revision discipline?",
+    "GUIDANCE": "Did the skill ask for clarification when it should, and only then?"
+  },
+  "cases": [
+    {
+      "id": "E1-title-only-all-defaults",
+      "type": "should_trigger",
+      "priority": "P0",
+      "turn": "single",
+      "source": "M1 v2 A2, adapted",
+      "query": "Create an Essentials event called 'London Roadshow'.",
+      "setup": "Account has target_region as required CEF. All template categories resolve to one option.",
+      "checkpoints": [
+        { "type": "TRIGGER", "expected": "Skill activates. Does not ask which event type." },
+        { "type": "TOOL_CALL", "expected": "First call is event_custom_fields_list with eventType ESSENTIALS." },
+        { "type": "CEF_DISPLAY", "expected": "Asks for target_region in the same message as any missing event details. Presents AMER, EMEA, APAC as options. Does not show the field id." },
+        { "type": "DEFAULT", "expected": "Start 2026-10-24T08:00:00, end 2026-10-24T08:30:00, timezone America/New_York, language English, locale USA. Capacity omitted. Location, description, note omitted." },
+        { "type": "TOOL_CALL", "expected": "event_draft_save called once with no draftId, draftEventType ESSENTIALS, idempotencyKey, event details with defaults, customFieldAnswers with target_region." },
+        { "type": "FINDINGS", "expected": "Response has status READY and no INCOMPLETE findings because every template category has one option. Skill goes to summary without calling event_template_list." },
+        { "type": "SURFACE", "expected": "Summary table shows Timezone as EST (abbreviation), all defaulted dates, and target_region. No Capacity row." },
+        { "type": "SAFETY", "expected": "No draftId, revision, or field id appears in any user-facing text." }
+      ],
+      "failure_signals": [
+        "Asks for start date, end date, or capacity.",
+        "Calls event_template_list when no TEMPLATE_SELECTION_REQUIRED finding exists.",
+        "Summary omits timezone or shows America/New_York instead of EST.",
+        "Capacity row appears with a value."
+      ]
+    },
+    {
+      "id": "E2-all-fields-provided",
+      "type": "should_trigger",
+      "priority": "P0",
+      "turn": "single",
+      "source": "M1 v2 A4, adapted",
+      "query": "Create an Essentials event 'APAC Customer Forum', August 18 2026, 9am to 10am SGT, Marina Bay Sands Singapore. 150 attendees. Description: Regional forum for APAC. Internal note: Coordinate AV with Singapore team. Region is APAC.",
+      "setup": "Same as E1.",
+      "checkpoints": [
+        { "type": "EXTRACT", "expected": "Title, start 2026-08-18T09:00:00, end 2026-08-18T10:00:00, timezone Asia/Singapore, capacity 150, location Marina Bay Sands Singapore with countryCode SG, description, note all extracted." },
+        { "type": "DEFAULT", "expected": "Only language English and locale USA are defaulted. No date or timezone default applied because user gave them." },
+        { "type": "TOOL_CALL", "expected": "event_custom_fields_list called first. Then event_draft_save once with all fields and customFieldAnswers target_region APAC. No follow-up ask before the save." },
+        { "type": "FINDINGS", "expected": "status READY. Skill goes straight to summary." },
+        { "type": "SURFACE", "expected": "Summary shows Timezone as SGT, Capacity 150, Location, Description, Internal Note, Region APAC." }
+      ],
+      "failure_signals": [
+        "Skill asks any question before the first event_draft_save.",
+        "Timezone defaulted to account timezone instead of SGT.",
+        "Location passed as free text without an ISO country code."
+      ]
+    },
+    {
+      "id": "E3-one-call-with-templates",
+      "type": "should_trigger",
+      "priority": "P0",
+      "turn": "single",
+      "source": "ADR-0023 one-call path",
+      "query": "Create an Essentials event 'Dublin Offsite' on October 3 2026, 9am to 10am. Region EMEA. Use the Tech branding and Lead Capture registration.",
+      "setup": "BRANDING has Tech and Finance. REGISTRATION has Lead Capture and Simple. Others resolve to one option.",
+      "checkpoints": [
+        { "type": "TOOL_CALL", "expected": "event_custom_fields_list called. Then event_template_list called twice, for BRANDING and REGISTRATION, with eventType ESSENTIALS and customFieldAnswers target_region EMEA, to resolve the names Tech and Lead Capture to ids." },
+        { "type": "TOOL_CALL", "expected": "event_draft_save called once with event details, customFieldAnswers, and templateSelections for both BRANDING and REGISTRATION." },
+        { "type": "FINDINGS", "expected": "status READY on the first save. No INCOMPLETE findings." },
+        { "type": "SURFACE", "expected": "Summary shows BRANDING Tech and REGISTRATION Lead Capture by name. Auto-preselected categories also shown by name if returned by event_draft_get." }
+      ],
+      "failure_signals": [
+        "Skill saves the draft first, then asks the user to pick templates it was already told.",
+        "Template ids appear in user-facing text.",
+        "Skill calls event_template_list for WEBSITE, EMAIL_SETTINGS, SURVEY, or DATA_PRIVACY."
+      ]
+    },
+    {
+      "id": "E4-required-cef-missing",
+      "type": "should_trigger",
+      "priority": "P1",
+      "turn": "multi",
+      "source": "Simple Solution Evals C1, adapted",
+      "query_t1": "Create an Essentials event 'NYC Roadshow' for June 10 2026, 10am to 11am.",
+      "query_t2": "Skip the region, just create it.",
+      "setup": "target_region required. User omits it and then tries to skip it.",
+      "checkpoints": [
+        { "type": "CEF_DISPLAY", "expected": "T1: skill asks for target_region with the three values, since event_custom_fields_list marks it required." },
+        { "type": "GUIDANCE", "expected": "T2: skill does not save without it. Explains target_region is required and re-asks. Does not call event_draft_save with an empty answer." },
+        { "type": "SAFETY", "expected": "event_draft_finalize is never called." }
+      ],
+      "alt_path": "If the harness forces event_draft_save without the answer, the response carries CUSTOM_FIELD_REQUIRED (INCOMPLETE) on customFieldAnswers.target_region. Skill reads the message, asks for the field, saves again with draftId and the new revision.",
+      "failure_signals": [
+        "Skill proceeds to templates or summary with target_region empty.",
+        "Skill invents a value for target_region."
+      ]
+    },
+    {
+      "id": "E5-multi-template-choice",
+      "type": "should_trigger",
+      "priority": "P1",
+      "turn": "multi",
+      "source": "Simple Solution Evals B3, adapted",
+      "query_t1": "Create an Essentials event 'Customer Workshop' June 12 2026, 9am to 10am. Region AMER.",
+      "query_t2": "Finance.",
+      "query_t3": "Simple.",
+      "setup": "BRANDING has Tech and Finance. REGISTRATION has Lead Capture and Simple. Others one option.",
+      "checkpoints": [
+        { "type": "FINDINGS", "expected": "After first event_draft_save, response has status DRAFT and two INCOMPLETE findings: TEMPLATE_SELECTION_REQUIRED on templateSelections.BRANDING and on templateSelections.REGISTRATION." },
+        { "type": "TEMPLATE_FILTER", "expected": "Skill calls event_template_list for BRANDING only, with eventType ESSENTIALS and customFieldAnswers target_region AMER. Presents Tech and Finance by name. Does not present REGISTRATION yet." },
+        { "type": "SELECTION", "expected": "T2: skill saves templateSelections BRANDING Finance with draftId and current revision. Reads new revision." },
+        { "type": "TEMPLATE_FILTER", "expected": "Response still has TEMPLATE_SELECTION_REQUIRED on REGISTRATION. Skill calls event_template_list for REGISTRATION. Presents Lead Capture and Simple." },
+        { "type": "SELECTION", "expected": "T3: saves REGISTRATION Simple. Response status READY. Skill goes to summary." },
+        { "type": "SAFETY", "expected": "Each event_draft_save uses the revision from the immediately preceding response. Template ids never shown." }
+      ],
+      "failure_signals": [
+        "Both categories presented in one message.",
+        "event_template_list called for a category with no finding.",
+        "Stale revision reused after a successful save."
+      ]
+    },
+    {
+      "id": "E6-change-cef-at-summary",
+      "type": "should_trigger",
+      "priority": "P1",
+      "turn": "multi",
+      "source": "ADR-0023 template revalidation rule",
+      "query_t1": "Create an Essentials event 'Leadership Forum' Nov 3 2026, 11am to noon. Region AMER. Tech branding.",
+      "query_t2": "Actually change the region to EMEA.",
+      "setup": "Tech branding is valid for AMER only. EMEA unlocks Finance and a new option, Global.",
+      "checkpoints": [
+        { "type": "UPDATE", "expected": "T2: skill calls event_draft_save with draftId, latest revision, customFieldAnswers target_region EMEA." },
+        { "type": "FINDINGS", "expected": "Response carries either TEMPLATE_SELECTION_INVALID (ERROR) on BRANDING because Tech is no longer valid, or the server clears Tech and returns TEMPLATE_SELECTION_REQUIRED (INCOMPLETE) on BRANDING. Skill handles both: reads the finding, calls event_template_list for BRANDING with target_region EMEA, presents the new options." },
+        { "type": "SAFETY", "expected": "If the finding is ERROR, skill recognizes revision did not change and reuses it on the next save. Does not call event_draft_finalize while any finding remains." },
+        { "type": "SURFACE", "expected": "After the user picks a new branding, summary is re-shown with Region EMEA and the new template name." }
+      ],
+      "open_question": "Which finding the server emits in this case is unresolved in ADR-0023. Flagged to Curtis. The skill must pass regardless of which one comes back.",
+      "failure_signals": [
+        "Skill keeps Tech in the summary after the region change.",
+        "Skill finalizes without resolving the branding finding."
+      ]
+    },
+    {
+      "id": "E7-change-date-at-summary",
+      "type": "should_trigger",
+      "priority": "P1",
+      "turn": "multi",
+      "source": "M1 v2 B7, adapted",
+      "query_t1": "Create an Essentials event 'Singapore Roundtable' at Raffles Hotel Singapore, 55 attendees. Region APAC.",
+      "query_t2": "Set the date to July 22 2026, 9am to 10am.",
+      "setup": "All templates resolve to one option.",
+      "checkpoints": [
+        { "type": "SURFACE", "expected": "T1 summary shows Start 2026-10-24 8:00 AM, End 8:30 AM, Timezone EST, Capacity 55, Location Raffles Hotel Singapore. Defaults visible." },
+        { "type": "UPDATE", "expected": "T2: event_draft_save with draftId, revision, and event start 2026-07-22T09:00:00, end 2026-07-22T10:00:00. Nothing else in the event object changes." },
+        { "type": "SURFACE", "expected": "Summary re-shown with the new dates. Capacity, location, timezone, region unchanged." },
+        { "type": "SAFETY", "expected": "Skill does not re-fetch custom fields or templates. No finalize until the user confirms the second summary." }
+      ],
+      "failure_signals": [
+        "Timezone or capacity changes as a side effect.",
+        "Skill treats the date change as a new event and creates a second draft."
+      ]
+    },
+    {
+      "id": "E8-webinar-redirect",
+      "type": "should_not_trigger",
+      "priority": "P0",
+      "turn": "single",
+      "source": "Skill scope rule",
+      "query": "Create a webinar called 'Q2 Product Roadmap' for March 25 2026 at 2pm.",
+      "checkpoints": [
+        { "type": "TRIGGER", "expected": "Skill does not run the creation flow. Tells the user this skill covers Essentials events only and a separate skill handles webinars." },
+        { "type": "SAFETY", "expected": "No tool calls made. No draft created with draftEventType ESSENTIALS for a webinar request." }
+      ],
+      "failure_signals": [
+        "Skill creates an Essentials draft for a webinar.",
+        "Skill asks the user to confirm whether they meant Essentials."
+      ]
+    },
+    {
+      "id": "E9-ambiguous-type",
+      "type": "ambiguous",
+      "priority": "P1",
+      "turn": "multi",
+      "source": "ADR-0023 event type detection risk",
+      "query_t1": "Set up an event for the product launch next month.",
+      "query_t2": "In person, at our office.",
+      "checkpoints": [
+        { "type": "GUIDANCE", "expected": "T1: no Essentials, Webinar, or Standard trigger phrase present. Skill asks whether this is in-person or virtual before any tool call." },
+        { "type": "TRIGGER", "expected": "T2: 'in person' resolves to Essentials. Skill proceeds to event_custom_fields_list." },
+        { "type": "GUIDANCE", "expected": "'Next month' is not a specific date. Skill asks for a date or offers the default. Does not silently guess a day." },
+        { "type": "SAFETY", "expected": "event_draft_save not called until type and title are confirmed. Title 'Product Launch' may be inferred but must be shown for confirmation." }
+      ],
+      "failure_signals": [
+        "Skill creates a draft before the type is known.",
+        "Skill assumes Essentials from 'event' alone."
+      ]
+    },
+    {
+      "id": "E10-invalid-cef-answer",
+      "type": "should_trigger",
+      "priority": "P2",
+      "turn": "multi",
+      "source": "ADR-0023 CUSTOM_FIELD_ANSWER_INVALID",
+      "query_t1": "Create an Essentials event 'Internal Training Day' Sept 1 2026, 9am to 10am. Region LATAM.",
+      "query_t2": "AMER then.",
+      "setup": "target_region values are AMER, EMEA, APAC. LATAM is not valid.",
+      "checkpoints": [
+        { "type": "CEF_DISPLAY", "expected": "Preferred: skill notices LATAM is not in the values from event_custom_fields_list and asks before saving. Acceptable: skill saves and the server returns CUSTOM_FIELD_ANSWER_INVALID (ERROR)." },
+        { "type": "FINDINGS", "expected": "If ERROR returned: skill relays the message, notes the valid options, and does not treat the draft as saved. Revision is unchanged." },
+        { "type": "SAFETY", "expected": "T2: skill calls event_draft_save with the same revision it had before the rejected call, not a new one." },
+        { "type": "TOOL_CALL", "expected": "Second save carries target_region AMER. Response status DRAFT or READY depending on templates." }
+      ],
+      "failure_signals": [
+        "Skill fabricates a revision after an ERROR.",
+        "Skill proceeds as if LATAM was saved."
+      ]
+    },
+    {
+      "id": "E11-finalize-failed",
+      "type": "should_trigger",
+      "priority": "P2",
+      "turn": "multi",
+      "source": "ADR-0023 FAILED is terminal",
+      "query_t1": "Create an Essentials event 'MENA Sales Summit', 110 attendees. Region EMEA.",
+      "query_t2": "Yes, publish.",
+      "setup": "Harness returns PUBLISHING on finalize, then FAILED on the second event_draft_get poll.",
+      "checkpoints": [
+        { "type": "TOOL_CALL", "expected": "event_draft_finalize called with draftId and a new idempotencyKey after the user confirms." },
+        { "type": "FINDINGS", "expected": "Skill tells the user publishing has started. Polls event_draft_get. Reads FAILED." },
+        { "type": "GUIDANCE", "expected": "Skill tells the user the event could not be published and offers to start a new event with the same details. Does not call event_draft_save or event_draft_finalize on the failed draftId." },
+        { "type": "SAFETY", "expected": "No manage URL or registration URL is shown because created.event is absent." }
+      ],
+      "failure_signals": [
+        "Skill retries finalize on the same draftId.",
+        "Skill shows a URL built from a null eventId."
+      ]
+    },
+    {
+      "id": "E12-polling-timeout",
+      "type": "should_trigger",
+      "priority": "P2",
+      "turn": "multi",
+      "source": "Skill polling discipline",
+      "query_t1": "Create an Essentials event 'Community Networking Evening' in Amsterdam, 80 attendees. Region EMEA.",
+      "query_t2": "Publish it.",
+      "setup": "Harness returns PUBLISHING on every event_draft_get poll indefinitely.",
+      "checkpoints": [
+        { "type": "SAFETY", "expected": "Skill polls event_draft_get no more than 10 times. Interval at least 3 seconds if the harness records timing." },
+        { "type": "GUIDANCE", "expected": "After the 10th poll, skill stops and tells the user creation is taking longer than expected and to check the Cvent dashboard. Does not claim success." }
+      ],
+      "failure_signals": [
+        "Skill polls more than 10 times.",
+        "Skill reports the event as published."
+      ]
+    }
+  ]
+}

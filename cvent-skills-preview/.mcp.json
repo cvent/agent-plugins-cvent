@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "Cvent": {
+      "type": "http",
+      "url": "https://platform.mcp.cvent.com/mcp"
+    },
+    "IT Shared Platform Test": {
+      "type": "http",
+      "url": "https://platform-test.mcp.cvent.com/mcp"
+    }
+  }
+}

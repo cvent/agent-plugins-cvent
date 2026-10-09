@@ -1,0 +1,14 @@
+{
+  "name": "cvent",
+  "description": "cvent plugin marketplace",
+  "owner": {
+    "name": "cvent"
+  },
+  "plugins": [
+    {
+      "name": "cvent-skills-preview",
+      "source": "./cvent-skills-preview",
+      "version": "0.0.1"
+    }
+  ]
+}
