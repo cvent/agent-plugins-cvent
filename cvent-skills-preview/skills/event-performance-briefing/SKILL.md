@@ -1,18 +1,23 @@
 ---
 name: event-performance-briefing
-description: "Deliver a complete event performance summary for a Cvent event connected via MCP, covering registration totals, high-level registration revenue totals, pacing trend, check-in rate, audience mix (including segment breakdown), and session highlights. Use this skill whenever someone wants the full picture on how their event is going or went — including prompts like: \"How did the Chicago summit go?\", \"Give me the rundown on last week's event\", \"I have a call with my VP in 10 minutes\", \"How is my event doing?\", or any broad event health question. Do not use for single-metric drilldowns or payment transaction detail. Not for: registration pacing drilldowns (use registration-pacing-check), full session ranking or engagement signals (use session-performance-briefing)."
+description: "Deliver a complete event performance summary for a Cvent event connected via MCP, covering registration totals, high-level registration revenue totals, pacing trend, check-in rate, audience mix (including segment breakdown), and session highlights. Default for COMPLETED events: use this skill whenever someone wants the full picture on how their event went, including prompts like: \"How did the Chicago summit go?\", \"Give me the rundown on last week's event\", \"I have a call with my VP in 10 minutes\", or any broad post-event health question. For ONGOING events, live-monitoring-engagement-attendee-hub answers first, and this skill runs only after the user says yes to a more detailed review, or if they explicitly ask for the full briefing or recap. Do not use for single-metric drilldowns or payment transaction detail. Not for: registration pacing drilldowns (use registration-pacing-check), full session ranking or engagement signals (use session-performance-briefing)."
 ---
+
+Handoff protocol version: 2026-10-13.1
 
 This skill produces a structured event performance briefing for program owners
 and event marketers. The user wants the complete story in one answer: registration
 health, registration revenue, check-in rate, audience mix (including segment
 breakdown), and session highlights, without opening multiple reports.
 
-> **Interface note:** This skill uses `AskUserQuestion` for event disambiguation.
-> That tool is available in Claude Cowork. In standard Claude.ai chat,
-> `AskUserQuestion` may not be available — if so, present disambiguation options
-> as a numbered list in your reply and ask the user to respond with a number
-> before proceeding.
+It is the default for completed events. For ongoing events, the live monitoring
+skill answers first (see "Event status gate").
+
+> **Interface note:** Wherever this skill asks the user to choose (event disambiguation, chart delivery), use your client's interactive choice prompt if it has one. Otherwise present the options as a numbered list in a standalone message and wait for the reply before proceeding.
+
+## Handoff intake
+
+When invoked from the live monitoring skill, or after the user replies yes to its detailed-review line, reuse the event ID, event name, timezones and permission results already in the conversation. Do not call `find_events` again and do not ask which event. Do not repeat metrics already shown; start from what was not covered. Skip the Event status gate. The chart delivery question still applies.
 
 ## MCP connection check
 
@@ -27,6 +32,8 @@ tool returns a connection error, authentication failure, or no response at all
 Do not silently skip the step, retry in a loop, or return a generic tool error
 to the user.
 
+**Exception:** If only `find_events` fails with an authentication or scope error and the user supplied an event ID (UUID), do not stop. Proceed with that event ID for the remaining tools, and say the event name could not be confirmed. If any other tool fails with an authentication error, stop and surface the message above.
+
 ## Instruction Compliance
 
 This skill requires exact adherence to these instructions. You must not:
@@ -34,7 +41,9 @@ This skill requires exact adherence to these instructions. You must not:
 - Substitute one tool for another
 - Skip chart rendering because you think a table is sufficient
 - Deviate from the output template or section order
-- Render charts as code blocks, images, or descriptions instead of Artifacts
+- Render charts as code blocks, images, or descriptions instead of a real rendered visual (inline or shareable page)
+- Skip asking the user, on every run that will render a chart and before writing any results, whether they want charts inline in the chat or as a shareable page
+- Put the chart delivery question at the end of a narrative or inside a follow-up offer
 
 If instructions conflict with what seems reasonable in context, follow
 the instructions exactly and note any gap in the follow-up offer.
@@ -56,8 +65,46 @@ tool failures must be reported, not silently absorbed.
 - **During:** For full briefings, after the first wave of tool calls completes:
   "Registration and check-in data ready — pulling session and audience
   breakdown..." (skip if results arrive quickly)
+- **Chart delivery question:** After data is retrieved and before any results are written, ask how charts should be delivered (see "Ask before rendering"). Standalone message, every run that will render a chart. Brief mode (VP call) renders no charts, so it needs no question.
 - **After:** Deliver a structured narrative. Open with one sentence on overall
   status. Close with one actionable signal.
+
+## Event status gate (run right after event resolution)
+
+**Skip this gate** if the user named this skill, or asked for the "full
+briefing", "recap", "rundown" or "report", or if the user just said yes to a
+"more detailed review" offer from the live monitoring skill.
+
+1. **Determine status.** Read the event start and end dates from the
+   `find_events` result. If the end date is not returned, use the
+   start date from `get_registration_summary` and ask the user whether the
+   event is still running before assuming it is complete.
+   - Upcoming: now is before start.
+   - Ongoing: now is between start and end (event timezone).
+   - Completed: now is after end.
+2. **Completed or upcoming:** continue with Step 2 as written.
+3. **Ongoing:**
+   - If the question is a general health or "how is it going" question, or is
+     about check-in, app logins, session attendance, Q&A or polling: do not
+     run this skill yet. Invoke `live-monitoring-engagement-attendee-hub`
+     (health snapshot for general questions) and deliver its answer. That
+     answer already ends with the inline detailed-review offer, so do not ask
+     a second question. If the user replies no, stop. If the user replies yes,
+     pick the skill by context. General health, revenue or a full recap
+     continues here. Pacing or registration trend goes to
+     `registration-pacing-check`. Who is coming, ticket or segment mix
+     goes to `audience-composition-snapshot`. Sessions or engagement
+     goes to `session-performance-briefing`. If the context does not
+     make the choice clear, ask which of the four.
+   - If the question is about revenue, ROI, audience mix or registration pacing
+     (the live skill does not cover these): skip the live skill and continue
+     here, or route to the matching skill above. Add one line: "This event is
+     in progress, so these numbers are as of now."
+4. If the live monitoring skill fails on permissions (it needs Manage Invitee
+   and Attendee Hub), say so and continue with this skill.
+5. If the event status cannot be confirmed (event search fails or returns no
+   dates) and the live monitoring skill handed off here, continue with the
+   path set by the event start date from `get_registration_summary`.
 
 ## Data dictionary
 
@@ -66,98 +113,99 @@ Use this table to resolve alternate user phrasings to the correct Cvent object b
 | Cvent Term | Common Equivalent | Also Called | Skill relevance |
 |---|---|---|---|
 | Registrant | Attendee | Guest, participant, delegate | The people counted in registration totals across this briefing. |
-| Admission Item | Ticket | Pass, badge type, registration option | Purchasable item chosen during registration. Queried via `insight_registration_summary_by_admission_item`. |
-| Registration Type | Attendee category | Attendee group | Classification applied to registrants (e.g., "Customer," "Staff"). Queried via `insight_registration_summary_by_reg_type`. |
+| Participant | Checked-in attendee | Participant | Someone who has checked in or been marked as a participant for the event. If a user asks about "participants," confirm whether they mean checked-in status (this skill's check-in data) or registration status. |
+| Admission Item | Ticket | Pass, badge type, registration option | Purchasable item chosen during registration. Queried via `get_registration_summary` with breakdownBy "Admission Item" |
+| Registration Type | Attendee category | Attendee group | Classification applied to registrants (e.g., "Customer," "Staff"). Queried via `get_registration_summary`. |
 | Waitlist | Waitlist | Standby list | Registrants queued when an event or admission item is at capacity. Reported separately — never folded into registered counts. |
 | Capacity | Capacity | Max attendees, seat limit | The maximum registrants allowed for an event or admission item. |
-| Pacing | Pacing | Registration pacing, trend | How registration volume is tracking over time, typically vs. a prior event or expected target. Queried via `insight_registration_over_time`. |
-| Check-In | Check-in | Badge scan, arrival scan | Confirmation of physical arrival at the event. Queried via `insight_checkin_over_time`. |
+| Pacing | Pacing | Registration pacing, trend | How registration volume is tracking over time, typically vs. a prior event or expected target. Queried via `get_registration_over_time`. |
+| Check-In | Check-in | Badge scan, arrival scan | Confirmation of physical arrival at the event. Queried via `get_checkin_over_time`. |
 | Check-In Rate | Attendance rate | Show rate | The percentage of registered attendees who checked in. |
 | No-Show Rate | No-show rate | Attrition rate | The percentage of registered attendees who did not check in. |
-| Revenue | Revenue | Income, gross revenue | Total payments collected for an event. Queried via `insight_revenue_summary` as high-level totals only — no transaction detail. |
-| Session | Session | Breakout, workshop, seminar | A scheduled activity within the event. Fill rates and registration counts queried via `insight_registration_summary_by_session`. Engagement signals (chat, polls, watch time, document downloads) queried via `insight_session_engagement_details` — requires `FEATURE_ATTENDEE_HUB` permission; degrades gracefully if absent. |
-| OnArrival | Check-in app | Badge scanning app | Cvent's onsite check-in tool. Check-in data in this skill comes from `insight_checkin_over_time`, not directly from OnArrival. |
-| Check-In Method | Check-in method | Badge scan method, arrival method | How attendees checked in — by product or method (e.g., kiosk, app, staff). Queried via `insight_checkin_method_summary_by_product`. |
-| Segment | Audience slice | Filter, audience group | A subset of registrants defined by shared attributes. Queried via `insight_segment_registrant_details` and included natively in every full briefing — no handoff required. |
-| Payment Status | Payment status | Paid, unpaid, balance | Per-registrant payment status breakdown. Queried via `insight_payment_status`. |
-| Budget | Budget | Event budget, cost tracking | Budget actuals (budgeted, negotiated, and actual spend by category and vendor). Queried via `insight_budget_details` — only when used alongside `insight_revenue_summary` to calculate event ROI. Do not call `insight_budget_details` for general briefings. Requires `MANAGE_BUDGET` permission. |
-| Event ROI | Return on investment | ROI, profitability, cost vs. revenue | The net return of an event calculated as registration revenue minus total event spend. Computed by combining `insight_revenue_summary` and `insight_budget_details`. Not a native Cvent field — Claude calculates it. |
-| Abandoned Registration | Abandoned registration | Incomplete registration, dropped registration | A registration started but not submitted. Queried via `insight_abandoned_registrations` for aggregate counts. |
+| Revenue | Revenue | Income, gross revenue | Total payments collected for an event. Queried via `get_revenue_summary` as high-level totals only — no transaction detail. |
+| Session | Session | Breakout, workshop, seminar | A scheduled activity within the event. Fill rates and registration counts queried via `get_registration_summary ` with breakdownBy "Session". Engagement signals (chat, polls, watch time, document downloads) queried via `list_session_engagement` — requires `FEATURE_ATTENDEE_HUB` permission; degrades gracefully if absent.|
+| OnArrival | Check-in app | Badge scanning app | Cvent's onsite check-in tool. Check-in data in this skill comes from `get_checkin_over_time`, not directly from OnArrival. |
+| Check-In Method | Check-in method | Badge scan method, arrival method | How attendees checked in — by product or method (e.g., kiosk, app, staff). Queried via `get_checkin_method_summary_by_product`. |
+| Segment | Audience slice | Filter, audience group | A subset of registrants defined by shared attributes. Queried via `get_segment_registrant_summary` and included natively in every full briefing — no handoff required. |
+| Budget | Budget | Event budget, cost tracking | Budget actuals (budgeted, negotiated, and actual spend by category and vendor). Queried via `get_budget_summary` — only when used alongside `get_revenue_summary` to calculate event ROI. Do not call `get_budget_summary` for general briefings. Requires `MANAGE_BUDGET` permission. |
+| Event ROI | Return on investment | ROI, profitability, cost vs. revenue | The net return of an event calculated as registration revenue minus total event spend. Computed by combining `get_revenue_summary` and `get_budget_summary`. Not a native Cvent field; calculate it from the two tools. |
+| Abandoned Registration | Abandoned registration | Incomplete registration, dropped registration | A registration started but not submitted. Queried via `get_abandoned_registration_summary` for aggregate counts. |
 
 **Disambiguation rules:**
 - If the user says "attendance" without context, confirm whether they mean overall event check-in rate or session-level attendance — these are separate metrics in Cvent. If they say "revenue," confirm they want high-level totals (available here) and not transaction-level detail (not supported).
 - If the user says "guests," confirm what they mean before querying. In Cvent, "guest" has two distinct meanings: (1) a common synonym for any registrant or attendee, and (2) a Guest Registration — a secondary registrant (a +1 or companion) added by a primary registrant. Ask: "By 'guests,' do you mean all registrants, or specifically the companions that primary registrants brought with them?" Registration totals in this briefing include guest registrations by default — flag this if the user is asking for a count that should exclude them.
+- Cvent's official definition of "Attendee" is broader than "Registrant" alone: it can also cover an invitee who hasn't yet completed registration. This skill treats Attendee = Registrant for query resolution, which is correct for reporting purposes, but if a user's question implies invitee-level activity (e.g., "how many attendees have we reached out to"), confirm they mean registrants before running registration-based tools.
 
 ## Required Tools (IN THIS ORDER — DO NOT DEVIATE)
 
 **Step 1 — Event resolution (always first):**
-1. `insight_event_search` → resolve the event; do not proceed past this step until one event is confirmed
+1. `find_events` → resolve the event; do not proceed past this step until one event is confirmed (or, if the lookup fails with an authentication or scope error and the user supplied an event ID, proceed with that ID)
 
-**Step 2 — Scope determination (always second):**
-2. `insight_registration_summary` → retrieve event status and start date to determine full briefing or pre-event path; retain this result for synthesis without re-calling the tool
+**Step 2 — Scope determination (always second, after the Event status gate):**
+2. `get_registration_summary` breakdownBy: "Registration Type", "Admission Item" or "Session" → retrieve event status and start date to determine full briefing or pre-event path; retain this result for synthesis without re-calling the tool
 
 **Step 3 — Data retrieval (run in parallel after Steps 1 and 2):**
 
 *Full briefing path (event start date is past or event is in progress):*
-- `insight_registration_over_time`
-- `insight_checkin_over_time`
-- `insight_registration_summary_by_reg_type`
-- `insight_registration_summary_by_admission_item`
-- `insight_revenue_summary`
-- `insight_registration_summary_by_session`
-- `insight_session_engagement_details`
-- `insight_segment_registrant_details`
-- `insight_budget_details` — ONLY if the user explicitly asks about ROI or profitability; do not call for general briefings
+- `get_registration_over_time`
+- `get_checkin_over_time`
+- `get_registration_summary` breakdownBy: "Registration Type", "Admission Item" or "Session"
+- `get_revenue_summary`
+- `list_session_engagement`
+- `get_segment_registrant_summary`
+- `get_budget_summary` — ONLY if the user explicitly asks about ROI or profitability; do not call for general briefings
 
 *Pre-event path (event start date is in the future):*
-- `insight_revenue_summary`
-- `insight_registration_over_time`
-- `insight_registration_summary_by_reg_type`
-- `insight_registration_summary_by_admission_item`
-- `insight_segment_registrant_details`
-- Skip: `insight_checkin_over_time`, `insight_registration_summary_by_session`, `insight_session_engagement_details`
+- `get_revenue_summary`
+- `get_registration_over_time`
+- `get_registration_summary` breakdownBy: "Registration Type", "Admission Item" or "Session"
+- `get_segment_registrant_summary`
+- Skip: `get_checkin_over_time`, `list_session_engagement`
 
-If any tool returns a connection error or authentication failure, STOP and surface the MCP connection error message. Do NOT skip to the next tool.
+If any tool returns a connection error or authentication failure, STOP and surface the MCP connection error message (except the `find_events` exception above).
 If a tool returns a permission or access error (not a connection failure), degrade gracefully per the Guardrails section and continue.
 
 ## Steps
 
-1. **Resolve the event.** Call `insight_event_search` with the event name, code,
+1. **Resolve the event.** Call `find_events` with the event name, code,
    or description the user provides. If no event is named, ask before proceeding.
-   If `insight_event_search` returns more than one match, use AskUserQuestion to
-   present the options (or a numbered list if AskUserQuestion is unavailable) —
+   If `find_events` returns more than one match, ask the user to choose using your client's interactive choice prompt
+   (or a numbered list if none is available) —
    do not guess. If it returns no results, tell the user and stop.
    *(See Guardrails: Event resolution.)*
 
-2. **Determine briefing scope.** Call `insight_registration_summary` to retrieve
-   event status and registration totals. Use the event start date from this
-   response to determine which path to take. Retain this result — it will be
-   used directly in Step 4 synthesis without re-calling the tool.
+   Then run the **Event status gate** above. If the gate hands off to another
+   skill, stop here.
 
-   - **Full briefing** (event has passed or is in progress): call
-     `insight_registration_over_time`, `insight_checkin_over_time`,
-     `insight_registration_summary_by_reg_type`,
-     `insight_registration_summary_by_admission_item`, `insight_revenue_summary`,
-     `insight_registration_summary_by_session`,
-     `insight_session_engagement_details`, and
-     `insight_segment_registrant_details` in parallel. If the user explicitly
-     asks about ROI or event profitability, also call `insight_budget_details`
-     alongside `insight_revenue_summary` to compute revenue minus spend —
-     do not call `insight_budget_details` for general briefings.
+2. **Determine briefing scope.** Call `get_registration_summary`
+   breakdownBy: "Registration Type", "Admission Item" or "Session" to retrieve event status and registration totals.
+   Use the event start date from this
+   response to determine which path to take. Retain this result — it will be
+   used directly in Step 5 synthesis without re-calling the tool.
+
+   - **Full briefing** (event has passed, or is in progress and the gate was
+     skipped or answered yes): call
+     `get_registration_over_time`, `get_checkin_over_time`,
+     `get_registration_summary` breakdownBy: "Registration Type", "Admission Item" or "Session",
+     `get_revenue_summary`,
+     `list_session_engagement`, and
+     `get_segment_registrant_summary` in parallel. If the user explicitly
+     asks about ROI or event profitability, also call `get_budget_summary`
+     alongside `get_revenue_summary` to compute revenue minus spend —
+     do not call `get_budget_summary` for general briefings.
 
    - **Pre-event status** (event start date is in the future): call
-     `insight_revenue_summary`, `insight_registration_over_time`,
-     `insight_registration_summary_by_reg_type`,
-     `insight_registration_summary_by_admission_item`, and
-     `insight_segment_registrant_details` in parallel. Skip
-     `insight_checkin_over_time` (no check-ins yet), session tools (sessions
-     have not run), and `insight_session_engagement_details` (no engagement data).
+     `get_revenue_summary`, `get_registration_over_time`,
+     `get_registration_summary` breakdownBy: "Registration Type", "Admission Item" or "Session", and
+     `get_segment_registrant_summary` in parallel. Skip
+     `get_checkin_over_time` (no check-ins yet), session tools (sessions
+     have not run), and `list_session_engagement` (no engagement data).
 
-   If `insight_revenue_summary` returns no data or an access error, deliver the
+   If `get_revenue_summary` returns no data or an access error, deliver the
    rest of the briefing and note the gap — do not hard-stop. If
-   `insight_session_engagement_details` returns no data or an access error
+   `list_session_engagement` returns no data or an access error
    (likely missing `FEATURE_ATTENDEE_HUB`), deliver fill rates from
-   `insight_registration_summary_by_session` only and note: "Engagement data
+   `get_registration_summary` breakdownBy: "Registration Type", "Admission Item" or "Session" only and note: "Engagement data
    isn't available — Attendee Hub may not be enabled for this event."
    *(See Guardrails: Revenue degradation, Engagement permission, Segment
    degradation, ROI.)*
@@ -165,40 +213,42 @@ If a tool returns a permission or access error (not a connection failure), degra
 3. **Match the ask.** If the user says "keep it brief" or "my VP is calling in
    10 minutes," lead with the status sentence and three key numbers, then offer
    to expand. If the user asks for a full recap, deliver the complete structure
-   in Step 4.
+   in Step 5.
 
-4. **Synthesize in narrative form.** Structure as a briefing, not a data dump.
-   Use the `insight_registration_summary` result from Step 2 along with results
+4. **Chart delivery gate.** If the briefing will include any chart (any full or pre-event briefing that is not in brief mode and not text-only), follow "Ask before rendering: inline or shareable page" below now, before writing any results. Do not continue until the user answers. Skip this gate only in brief mode (VP call) or when the user asked for text or tables only.
+
+5. **Synthesize in narrative form.** Structure as a briefing, not a data dump.
+   Use the `get_registration_summary` breakdownBy: "Registration Type", "Admission Item" or "Session" result from Step 2 along with results
    from the parallel calls. *(See Guardrails: Data fabrication, Waitlist,
    PII/revenue policy, Cross-event scope for applicable constraints.)*
 
    - **Lead:** one sentence — on track, strong turnout, below expectations, etc.
    - **Registration:** current count vs. capacity, pace vs. prior period.
    - **Revenue:** total registration revenue received and outstanding amount from
-     `insight_revenue_summary`; note goal attainment if available. Revenue is
+     `get_revenue_summary`; note goal attainment if available. Revenue is
      high-level totals only — no transaction-level detail. If the user
      explicitly asked about ROI or profitability: compute ROI as
      `revenue_received − total_actual_spend` using data from
-     `insight_budget_details` alongside `insight_revenue_summary`. Present as:
+     `get_budget_summary` alongside `get_revenue_summary`. Present as:
      "Revenue: $X received / Budget spend: $Y / Net: $Z (ROI: N%)." Only
      present this calculation when both tools returned data — if
-     `insight_budget_details` failed (likely missing `MANAGE_BUDGET`), note the
-     gap and deliver revenue-only. If `insight_revenue_summary` returned no data,
+     `get_budget_summary` failed (likely missing `MANAGE_BUDGET`), note the
+     gap and deliver revenue-only. If `get_revenue_summary` returned no data,
      omit this section and say so.
    - **Check-in** (post-event or day-of only): check-in rate and trend signal
-     from `insight_checkin_over_time`; check-in method breakdown by product from
-     `insight_checkin_method_summary_by_product` if the user asks how attendees
+     from `get_checkin_over_time`; check-in method breakdown by product from
+     `get_checkin_method_summary_by_product` if the user asks how attendees
      checked in. Note: check-in tracks physical arrival at the event; session
      attendance is a separate metric available in the session performance tool.
    - **Audience:** top registration types by count with any notable mix shift;
      top admission items by registrant count (include capacity fill rate per item
-     if available); segment breakdown from `insight_segment_registrant_details`
+     if available); segment breakdown from `get_segment_registrant_summary`
      showing registrant count per segment. If segment data returned no results
      or an access error, omit the segment sub-section and note: "Segment data
      wasn't available for this event." Do not offer to hand off to another tool —
      all audience data is surfaced here natively.
-   - **Sessions:** top 3 by fill rate from `insight_registration_summary_by_session`;
-     note any critically low-fill sessions. If `insight_session_engagement_details`
+   - **Sessions:** top 3 by fill rate from `get_registration_summary` with breakdownBy "Session";
+     note any critically low-fill sessions. If `list_session_engagement`
      returned data, add one engagement signal per top session — e.g., average
      watch time, poll participation rate, or chat activity — to indicate which
      sessions held attention, not just filled seats. Present as: "Keynote: 97%
@@ -209,50 +259,52 @@ If a tool returns a permission or access error (not a connection failure), degra
    - **Close:** one sentence — anything the user should act on or flag to
      stakeholders.
 
-5. **Offer one follow-up** matched to the user's likely next step. For example:
+6. **Render charts** per the Chart rendering section, using the confirmed delivery method.
+
+7. **Offer one follow-up** matched to the user's likely next step. For example:
    "For the full session breakdown — fill rates, attendance, and engagement
    signals — I can hand that to the session performance tool. Want me to?"
 
 ## Guardrails
 
 **Event resolution — Data quality.** Multiple event matches must be resolved by
-the user — never guess which event the user means. If `insight_event_search`
+the user — never guess which event the user means. If `find_events`
 returns no results, respond: "I couldn't find an event matching that name or
 code — can you double-check the name or provide the event code?" Do not proceed.
 
-**Revenue degradation — Capability.** If `insight_revenue_summary` returns no
+**Revenue degradation — Capability.** If `get_revenue_summary` returns no
 data or an access error, deliver the rest of the briefing and note: "Revenue
 data wasn't available for this event." Do not hard-stop.
 
-**Segment degradation — Capability.** If `insight_segment_registrant_details`
+**Segment degradation — Capability.** If `get_segment_registrant_summary`
 returns no data or an access error, omit the segment sub-section from the
 Audience output and note: "Segment data wasn't available for this event." Do not
 hard-stop or offer to hand off to another tool.
 
 **ROI calculation — Data quality.** Calculate event ROI only when the user
 explicitly asks (e.g., "was this event profitable?", "what's the ROI?",
-"did we break even?"). ROI requires both `insight_revenue_summary` (revenue
-received) and `insight_budget_details` (total actual spend). Compute as:
+"did we break even?"). ROI requires both `get_revenue_summary` (revenue
+received) and `get_budget_summary` (total actual spend). Compute as:
 `ROI = revenue_received − total_actual_spend`. Present the components separately
 before the net: "Revenue received: $X / Total spend: $Y / Net: $Z." If
-`insight_budget_details` fails or the user lacks `MANAGE_BUDGET` permission,
+`get_budget_summary` fails or the user lacks `MANAGE_BUDGET` permission,
 deliver revenue only and note: "I can show you revenue, but I couldn't access
 budget data to complete the ROI calculation — that requires the Budget Manager
-permission." If `insight_revenue_summary` returned no data but
-`insight_budget_details` succeeded, do not present a partial calculation —
+permission." If `get_revenue_summary` returned no data but
+`get_budget_summary` succeeded, do not present a partial calculation —
 note which component is missing. Never estimate either component or fabricate a
 net figure.
 
-**Engagement permission — Capability.** `insight_session_engagement_details`
+**Engagement permission — Capability.** `list_session_engagement`
 requires `FEATURE_ATTENDEE_HUB`. If it returns no data or an access error,
-deliver session fill rates from `insight_registration_summary_by_session` only.
+deliver session fill rates from `get_registration_summary` with breakdownBy "Session" only.
 Note: "Engagement signals (watch time, polls, chat) aren't available — Attendee
 Hub may not be enabled for this event."
 
 **Payment scope.** Payment transaction detail and individual payment records are
 not available through this integration. Redirect: "Payment transaction detail
 isn't accessible here. I can show you high-level registration revenue totals
-from `insight_revenue_summary`."
+from `get_revenue_summary`."
 
 **Data fabrication — Data quality.** Never fabricate any metric. If a tool
 returns no data for a section, omit that section and say so explicitly: "Session
@@ -273,7 +325,7 @@ as individual line items or payment records.
 
 **Cross-event scope.** One-to-one event comparison is supported when the user
 names a specific second event by title or event code. In that case, call
-`insight_event_search` to resolve the second event, then run the same tool set
+`find_events` to resolve the second event, then run the same tool set
 against both events in parallel and present numbers side by side. Bulk or
 portfolio queries are not supported — decline and explain:
 
@@ -297,27 +349,54 @@ events doing?", and "Compare all events where region = EMEA".
   available — ask for the full list" if relevant
 - Brief mode (VP call): 1 sentence + 3 bullet points max
 
+### Ask before rendering: inline or shareable page (mandatory, every run)
+
+Whenever the response will include at least one chart, you MUST ask the user how to deliver the charts before writing any results. This applies on every run of this skill, including repeat runs in the same session. Never reuse an earlier answer without asking again.
+
+1. Retrieve the data first, but do not write the narrative, tables, or charts yet.
+2. Ask using your client's interactive choice prompt if available, as its own standalone message. Question: "How do you want the charts delivered?" Options: "Shareable page (Recommended)" (a published page you can revisit and share) and "Inline in chat" (rendered in the conversation, no shareable link). If the user already chose a method earlier in this session, list that choice first and mark it "(Recommended)" instead.
+3. Never bury the question at the end of the narrative or inside a follow-up offer. If no interactive choice prompt is available, send the question as a short standalone text message and stop until the user replies.
+4. After the answer, deliver the results and render every chart with the chosen method.
+5. If the user has no preference ("you decide", "whatever is easiest"), default to a shareable page, consistent with the stakeholder-sharing needs of event performance briefings.
+6. No question is needed when no chart will be rendered (brief mode, or the user asked for text or tables only).
+
+- **Inline in chat:** render using your client's built-in chart or visualization capability so the
+  chart appears directly in the conversation with no separate shareable link.
+- **Shareable page:** publish a hosted page, document or equivalent shareable output, per the Chart rendering
+  section below — produces a shareable, revisitable page.
+
 ### Chart rendering (NON-NEGOTIABLE)
 
-REQUIRED: Publish all charts using the Artifact tool only.
+REQUIRED: Publish all charts using the delivery method confirmed with the user
+above — inline via your client's built-in chart or visualization capability, or a shareable page.
 - Do NOT embed Chart.js code in a markdown code block.
 - Do NOT produce a PNG or image as a substitute.
 - Do NOT provide code for the user to run themselves.
 - Do NOT describe what the chart would look like instead of rendering it.
-- CONSEQUENCE: Do not deliver the skill output until all required charts are published via Artifact.
+- CONSEQUENCE: Do not deliver the skill output until all required charts are rendered via the confirmed method.
 
-If the Artifact tool is unavailable in this session, STOP and state:
-"Chart rendering requires the Artifact tool, which isn't available in this
+If the confirmed method is a shareable page and no way to publish one is available in
+this session, STOP and state:
+"Chart rendering requires a way to publish a shareable page, which isn't available in this
 session. I can deliver the data as a table instead — want me to proceed that way?"
 
-Use Chart.js loaded from cdnjs.cloudflare.com inside the Artifact HTML.
-Do not load Chart.js or any other library from any other host.
+The Chart.js loading instructions below apply to the shareable page path only. For
+the inline path, follow your client's chart guidance for its built-in visualization capability.
+
+Load Chart.js from cdnjs.cloudflare.com inside the shareable page's HTML using this exact, verified script tag:
+`<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>`
+Do not load Chart.js or any other library from any other host, and do not substitute a different version number or change the path casing without first confirming the exact URL resolves (open it, or check the library's page on cdnjs.com). cdnjs paths are case-sensitive: the library folder is `Chart.js` (capital C), not `chart.js`. An invalid version number or wrong casing 404s silently — the script never loads, `Chart` stays undefined, and the canvas renders blank with no visible error to the assistant or the user. If unsure whether a version exists, use the pinned 4.4.1 build above rather than guessing a newer one. Before telling the user a chart was published, confirm the page's HTML contains this exact script tag.
+
+**Canvas sizing (required for every chart).** A blank canvas is not always a load failure — it is just as often a CSS sizing bug that leaves Chart.js with zero usable height, and it fails silently with no console error either way. `responsive: true` (the default) makes Chart.js watch its canvas's parent element and resize to fill it; inside a flex or CSS grid container, that parent's height is frequently `auto`, so the observed height can collapse to 0 and the chart renders invisibly even though the script loaded and the chart object was created. Avoid this on every chart, not just when something looks wrong:
+- Wrap every `<canvas>` in its own `<div>` with an explicit CSS height (e.g. `height:220px`) and `position:relative`. Never place a `<canvas>` as a direct child of a `flex` or `grid` container, and never rely on an HTML `height` attribute on the canvas itself as the only sizing.
+- Pass `maintainAspectRatio: false` in every chart's `options` alongside `responsive: true`, so the chart fills that fixed-height wrapper instead of computing its own aspect ratio.
+- Before telling the user charts were published, do one visual sanity check of the rendered page (a screenshot, or your client's own preview where available) rather than only confirming the script tag is present — a correct script tag does not guarantee a correctly sized canvas.
 
 Skip charts only when the user explicitly requests text or table output only,
 or when operating in brief mode (VP call). Do not make this judgment call yourself.
 
 **Line charts — over-time data.** Always render a line chart for any data
-returned by `insight_registration_over_time` or `insight_checkin_over_time`.
+returned by `get_registration_over_time` or `get_checkin_over_time`.
 The x-axis is date or time period; the y-axis is cumulative or daily count.
 When both registration and check-in over-time data are present in a full
 briefing, render them as two separate line charts, each clearly titled (e.g.,
@@ -338,6 +417,12 @@ event name (e.g., "Registration Type — Austin Summit 2026",
 one donut per event, side by side, with matching colors across the same
 categories.
 
+If the user has a standing preference against pie or donut charts (stated in
+this session or a saved preference), substitute a horizontal bar chart of the
+same categories and counts instead, and say in one line that you made this
+substitution and why. This is the one case where deviating from "donut chart"
+in this section is expected rather than a compliance violation.
+
 Do not render a donut chart for a single-category result. Skip the chart and
 note: "Only one [registration type / admission item / segment] is present — no
 distribution chart to show."
@@ -346,14 +431,18 @@ In brief mode (VP call), omit charts unless the user explicitly asks for them.
 
 ## Before Delivering Output — Verify All Items
 
-- [ ] Called `insight_event_search` first and resolved to a single event
-- [ ] Called `insight_registration_summary` second to determine briefing path
+- [ ] Called `find_events` first and resolved to a single event (or proceeded on the supplied event ID after an auth or scope failure, and said the name was unconfirmed)
+- [ ] Ran the Event status gate; for an ongoing event with no override, handed off to the live monitoring skill and ended with the inline detailed-review offer instead of running the full briefing
+- [ ] Called `get_registration_summary` breakdownBy: "Registration Type", "Admission Item" or "Session"
+      second to determine briefing path
 - [ ] Called all required tools for the correct path (full briefing or pre-event)
 - [ ] Did NOT fabricate any count, rate, or metric
 - [ ] Waitlisted registrants are NOT included in any count
 - [ ] Revenue is presented as high-level totals only — no transaction detail
-- [ ] Published line chart(s) via Artifact tool for any over-time data
-- [ ] Published donut chart(s) via Artifact tool for audience breakdowns
+- [ ] Asked the user (inline vs. shareable page) in a standalone message BEFORE writing any results, on this run, whenever a chart was to be rendered
+- [ ] Published line chart(s) via the confirmed delivery method for any over-time data
+- [ ] Published donut chart(s) (or the bar-chart substitution) via the confirmed delivery method for audience breakdowns
+- [ ] Every chart's canvas sits in its own fixed-height wrapper with `maintainAspectRatio: false`, and was visually checked to actually render before telling the user it published
 - [ ] Offered exactly one follow-up matched to what was not yet shown
 - [ ] Output did NOT skip any section without stating why
 
@@ -361,17 +450,18 @@ DO NOT deliver output until all applicable boxes are checked.
 
 ## Few-shot examples
 
-**Happy path — full briefing**
+**Happy path — full briefing (completed event)**
 - Input: "How did the Chicago summit go?"
-- Resolution: `insight_event_search` returns one match — Chicago Summit 2026
-- Event start date: past → full briefing path
-- Tool calls: Step 2 calls `insight_registration_summary` first to confirm
-  event is past; then fires `insight_registration_over_time`,
-  `insight_checkin_over_time`, `insight_registration_summary_by_reg_type`,
-  `insight_registration_summary_by_admission_item`, `insight_revenue_summary`,
-  `insight_registration_summary_by_session`,
-  `insight_session_engagement_details`, and
-  `insight_segment_registrant_details` in parallel
+- Resolution: `find_events` returns one match — Chicago Summit 2026
+- Status: completed, so the gate continues to Step 2
+- Tool calls: Step 2 calls `get_registration_summary` breakdownBy: "Registration Type", "Admission Item" or "Session"
+  first to confirm
+  event is past; then fires `get_registration_over_time`,
+  `get_checkin_over_time`, `get_registration_summary` breakdownBy: "Registration Type", "Admission Item" or "Session",
+  `get_revenue_summary`,
+  `list_session_engagement`, and
+  `get_segment_registrant_summary` in parallel
+- Chart delivery question asked as a standalone message after the data is back; user picks a method.
 - Output: "Chicago Summit 2026 wrapped strong. 387 of 400 registered (97% fill),
   with a 91% check-in rate on event day. Registration revenue: $48,500 received
   (81% of $60,000 goal). Registration pace ran 12% ahead of last year. Audience:
@@ -380,23 +470,48 @@ DO NOT deliver output until all applicable boxes are checked.
   (84%). Want me to pull the full session breakdown?"
   Followed by a line chart of registration over time, a line chart of check-in
   over time, a donut chart of registration type distribution, and a donut chart
-  of audience segment distribution — all published via Artifact tool.
+  of audience segment distribution — all published via the delivery method the
+  user confirmed, each canvas in its own fixed-height wrapper.
+
+**Ongoing event — live first, then detail**
+- Input: "How is the Austin Summit doing?" (event in progress)
+- Status: ongoing, no override phrase
+- Required behavior: Invoke `live-monitoring-engagement-attendee-hub` for the
+  health snapshot. Deliver its answer. That answer ends with the inline
+  detailed-review offer, so do not ask a second question. On yes, route by
+  context (general health continues in this skill's full briefing path). On
+  no, stop.
+
+**Ongoing event — explicit override**
+- Input: "Give me the full briefing on the Austin Summit" (event in progress)
+- Required behavior: The user asked for the full briefing, so skip the gate and
+  run the full briefing path as of now.
+
+**Ongoing event — revenue question**
+- Input: "What's our revenue so far for the Austin Summit?" (event in progress)
+- Required behavior: The live skill does not cover revenue. Continue here with
+  `get_revenue_summary` and the "in progress, as of now" line.
 
 **Event not found**
 - Input: "How did the Denver Leadership Forum go?"
-- `insight_event_search` returns no results.
+- `find_events` returns no results.
 - Required behavior: "I couldn't find an event matching 'Denver Leadership
   Forum' — can you double-check the name or provide the event code?"
 
+**Event lookup fails but event ID supplied**
+- Input: "How did this event perform? 3da7821a-84e8-49a0-a440-2f29efaf6852"
+- `find_events` returns an authentication or scope error.
+- Required behavior: Proceed with the supplied event ID for the remaining tools, note that the event name could not be confirmed, and continue the briefing.
+
 **Ambiguity edge case**
 - Input: "How did our summit go?"
-- `insight_event_search` returns: Chicago Summit 2026, Austin Summit 2026
-- Required behavior: Use AskUserQuestion (or numbered list in Claude.ai chat).
+- `find_events` returns: Chicago Summit 2026, Austin Summit 2026
+- Required behavior: Use an interactive choice prompt (or a numbered list if none is available).
   Do not proceed until the user selects one.
 
 **Brief mode — VP call**
 - Input: "My VP is calling in 5 minutes — where do we stand on the Austin Summit?"
-- Required behavior: Lead with one sentence, then 3 bullets max. Omit charts.
+- Required behavior: Lead with one sentence, then 3 bullets max. Omit charts. No chart delivery question is needed.
 - Output: "Austin Summit is tracking well — 78% full with 3 weeks to go.
   • 312 of 400 registered, pace running 15% ahead of last year
   • $38,200 received so far (64% of $60,000 goal)
@@ -404,17 +519,26 @@ DO NOT deliver output until all applicable boxes are checked.
 
 **Revenue data unavailable**
 - Input: "How did the Chicago summit go?"
-- `insight_revenue_summary` returns an access error or empty response.
+- `get_revenue_summary` returns an access error or empty response.
 - Required behavior: Deliver registration, check-in, audience, and session
   sections from tools that succeeded. Then: "Revenue data wasn't available
   for this event — you may need to check permissions or ask for it separately."
 
 **Segment data unavailable**
 - Input: "How did the Chicago summit go?"
-- `insight_segment_registrant_details` returns no data or an access error.
+- `get_segment_registrant_summary` returns no data or an access error.
 - Required behavior: Deliver all other sections normally. In the Audience
   section, omit the segment sub-section and note: "Segment data wasn't available
   for this event." Do not offer to hand off to another tool.
+
+**Chart published but blank (canvas sizing bug)**
+- Symptom: the page link renders and the script tag for Chart.js is
+  correct, but a chart canvas is blank or invisible.
+- Cause: the canvas's parent is a flex/grid container with no explicit height,
+  so the responsive resize collapsed it to 0, not a failed script load.
+- Required behavior: wrap the canvas in its own fixed-height `position:relative`
+  div, add `maintainAspectRatio: false` to that chart's options, and republish
+  to the same page URL before telling the user it's fixed.
 
 🛠️ Generated by AI - edited and modified by a human
 

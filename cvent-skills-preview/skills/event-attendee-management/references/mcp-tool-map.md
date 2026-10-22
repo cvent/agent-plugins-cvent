@@ -1,102 +1,225 @@
 # Cvent MCP Tool Map
 
-The eight Cvent MCP tools this skill wraps, and exactly what each one needs and returns. Read this before making any tool call. This file documents tool behavior; SKILL.md dictates the call sequence, parameters, and stop conditions. When the two appear to conflict, SKILL.md wins. The last three tools (session management) are NOT yet deployed on the current Cvent MCP server — SKILL.md Pattern 2 Step P2-0 MUST stop if they are absent.
+The Cvent MCP tools this skill wraps, and how to use them. This file covers tool behavior the skill must design around. Field limits and allowed values live in each tool's own definition; read them there. SKILL.md and the mode files set the call order, parameters and stop conditions. When this file and SKILL.md or a mode file seem to conflict, SKILL.md and the mode files win.
 
-## `Cvent_MCP:find_events`
+Tool names are bare. All tools come through one Cvent MCP connection, and its name depends on the install. Match each tool by name under any connector.
 
-**Use for:** resolving an event name or Slack channel name to an event ID.
+## Contents
 
-**Key inputs:** `title` (case-insensitive substring match, 3–15 characters — a full event name usually works, a bare channel-name fragment may not meet the minimum length), plus date/status filters if the caller supplied them. No event-ID input exists on this tool — if the caller already has an ID, skip straight to `Cvent_MCP:event_details`.
+- Tools by job
+- Rules for every tool
+- Paging
+- Events and attendees: `find_events`, `event_details`, `find_attendees`, `attendee_details`
+- Sessions: `list_sessions`, `create_session_registration`, `delete_session_registration`
+- Registrations and invites: `create_invitee`, `update_attendee_registration`, `update_attendee`
+- Contacts: `list_contacts`, `create_contact`, `update_contact`
 
-**Behavior to design around:**
-- With no filters, returns active events oldest-modified-first, capped at 100 results — so an unfiltered call is not "give me the most recent events," it's closer to "give me whatever's been sitting stalest." Always pass a `title` filter when you have a name to search on.
-- If `truncated` is true, matches exist beyond the 100 returned — narrow the filter rather than trusting the page you got.
-- `title` is a hard **3–15 character** window — both a minimum and a maximum, not just a floor. A search fragment outside that range will be rejected or won't behave as expected; trim to the longest substring that fits rather than passing the raw fragment through.
-- A Slack channel name (e.g. `#acmecon26`) is usually a slugified fragment of the real event title ("Acme Con 2026"), not an exact substring. Because `title` is a plain substring match, a slug with no spaces (`acmecon`) never matches a spaced title ("Acme Con 2026") — confirmed live 2026-09-21 on all three model tiers. SKILL.md Step 1B defines the exact three-call sequence: Call 1 on the raw term (S1), Call 2 with digits and punctuation stripped (S2), Call 3 on the first 4 characters of S2 (S3, e.g. `acme`), which is expected to return a candidate list. NEVER make a fourth search call.
-- Real Cvent accounts frequently contain test/placeholder events with generic, duplicate titles ("Hotel Test," "Agenda and Fees"). Expect multi-match results on generic search terms. SKILL.md Candidate handling defines the exact sort order (`Upcoming`/`Ongoing` first, titles containing "test" last, tool order otherwise). Every candidate MUST be listed; NEVER drop one.
+## Tools by job
 
-**Returns:** slim records (id, title, status, startDate, location) — enough to disambiguate, not enough to hand back as "resolved" without a second look if there's more than one hit.
+| Job | Read tools | Write tools |
+| --- | --- | --- |
+| Events and attendees | `find_events`, `event_details`, `find_attendees`, `attendee_details` | none |
+| Sessions | `list_sessions` | `create_session_registration`, `delete_session_registration` |
+| Registrations and invites | none | `create_invitee`, `update_attendee_registration` (`update_attendee` is never called) |
+| Contacts | `list_contacts` | `create_contact`, `update_contact` |
 
-## `Cvent_MCP:event_details`
+A write tool may be missing from the user's Cvent connection. The tool availability rule in `references/writes.md` handles that.
 
-**Use for:** confirming an event ID is real and current before trusting it, and pulling full event fields (dates, city, venue) if the caller needs them.
+## Rules for every tool
 
-**Key inputs:** `ids` — array, batchable.
+- **Never send `userIntent`.** Some schemas list it as optional. The platform adds it.
+- **PII.** `attendee_details` and `list_contacts` return phones and addresses. Output only the fields the user asked for or the preview needs.
+- **Errors.** A tool error stops the flow. Report it in plain words. DO NOT retry unless the mode file's error rule for that tool says so.
 
-**Behavior to design around:** unmatched IDs land in `notFound`, not an error — so a caller-supplied ID that doesn't resolve won't throw, it'll just come back empty. Treat an ID appearing in `notFound` as a hard stop: surface it to the calling skill as "this event ID doesn't exist" rather than proceeding as if resolution succeeded.
+## Paging
 
-## `Cvent_MCP:find_attendees`
+- `find_events` and `find_attendees` return at most 100 results per response. When more exist, the response has `truncated: true`, `nextCursor`, or both. Treat either one as "more results exist". To get the next page, pass `nextCursor` back as `cursor`. If `truncated` is true and there is no `nextCursor`, no next page can be fetched; SKILL.md Step 2 handles this.
+- `list_sessions` returns at most 100 sessions and a `truncated` flag. It has no cursor. When `truncated` is true, the list is not complete.
+- `list_contacts` returns at most 10 contacts per page. When more exist, it returns `nextCursor`. Send the cursor alone; the first call's filters are bound to it. An expired cursor returns `VALIDATION_FAILED`.
+- `event_details` and `attendee_details` take an ID list and return every ID asked for, or list it in `notFound`. They don't page.
 
-**Use for:** resolving attendees within an already-resolved event.
+## Events and attendees
 
-**Key inputs:** `event` — a **nested object**, `{ id: <event ID> }`, not a flat `event.id` key — is **required**; this tool has no path that searches across events, which is exactly the guardrail this skill exists to enforce. Common filters: `company`, `email`, `title`, `checkedIn`, `registrationStatus` (array; includes `Pending Approval` / `Denied Approval` — this is the "approval status" referenced elsewhere in this skill), `registrationType` (name string), `name` (case-insensitive **starts-with** match against first OR last name — not a substring match, and not a concatenated "First Last" match; searching `name: "Bethany Cross"` will not find a first name "Bethany" with last name "Cross"). Paging uses `cursor` / `nextCursor`.
+### `find_events`
 
-**Behavior to design around:**
-- Returns a slim record per attendee: id, event.id, and contact (firstName, lastName, email, company). This is enough to build the identifier map and the company grouping, but not enough for a before/after preview — for that, follow up with `Cvent_MCP:attendee_details`.
-- Pages of at most 100 slim records. When more exist, the response carries `nextCursor`; pass it back as `cursor` with no other parameters to get the next page. A slim page is small enough that one page never threatens the context window, so SKILL.md Step 2 pages automatically up to a limit of 5 pages (500 records) and then pauses — direct mode asks the user to continue or narrow, library mode hands back `next_cursor`. The 5-page limit is a tunable set from testing, not a tool constraint. NEVER re-query with `lastModifiedAfter` as a paging strategy.
-- `registrationStatus` is an **array** of status strings (`Accepted`, `Pending Approval`, `Denied Approval`, `Waitlisted`, `Cancelled`, `Declined`, `Visited`, `No Response`).
-- `registrationType` is matched **by name** (string). `"No Registration Type"` matches attendees with none assigned; omitting the filter matches any registration type. Don't confuse the two.
-- `title` is a case-insensitive starts-with match on job title, same semantics as `name`.
-- The tool does not document `company`'s match semantics (exact string, substring, or case sensitivity), and real attendee data won't always match a caller's assumption about a company's name (e.g. filtering on "Acme Corp" when the field value is actually "Acme"). A zero-result company filter is not reliable evidence that no such attendees exist. SKILL.md Step 2 requires exactly ONE diagnostic call with the `company` and `name` filters removed, then a STOP with the fixed note. NEVER guess an alternate spelling and re-query.  Where there is a fuzzy match, highlight it and propose including it in the result set.
-- `checkedIn` indicates if the attendee was marked as actually attending the event.  This is alternatively referred to as attending, being checked in, participating, etc.
+**Use for:** resolving an event name to an event ID.
 
-## `Cvent_MCP:attendee_details`
-
-**Use for:** the update-context step — full record for one or more already-resolved attendee IDs.
-
-**Key inputs:** `attendees` — array of attendee IDs, batchable.
-
-**Behavior to design around:** unmatched IDs land in `notFound`, same pattern as `Cvent_MCP:event_details`. Returns the fields a before/after preview actually needs: contact fields (including `company`, `email`), registration status, registration type, and custom field answers. This is the call that makes "surface current field values before an update" concrete — `Cvent_MCP:find_attendees` alone doesn't return enough to build a real preview.
-
-## `Cvent_MCP:update_attendee`
-
-**Use for:** writing confirmed field changes to an attendee record (Pattern 1 only — never call from the library resolution path).
-
-**Key inputs (verified against the live schema 2026-09-21):** `id` (attendee ID, required), plus one or two field category objects:
-- `contact` — profile fields: `firstName`, `lastName`, `middleName`, `nickname`, `prefix`, `email`, `ccEmail`, `company`, `title`, `designation`, `workPhone`, `mobilePhone`, `homePhone`, `workAddress`, `homeAddress` (address objects), `pronouns`, `biography`, `headline`. The schema also exposes sensitive fields (`dateOfBirth`, `socialSecurityNumber`, `nationalIdentificationNumber`, `passport`, `npi`) and system fields (`compliance`, `optOut`, `deleted`, `purged`). SKILL.md Step P1-3 forbids writing all of those.
-- `registration` — `registrationType` as `{ id }` (an ID reference, not a name), `status` (enum: `No Response`, `Accepted`, `Cancelled`, `Visited`, `Declined`, `Pending Approval`, `Denied Approval`), `note`, `referenceId`, `answers` (array of `{ question: { id }, value: [..] }` for registration questions), `admissionItem` `{ id }`, `visibility`, and `emailConfirmation` (boolean — sends the attendee an email; SKILL.md forbids setting it).
-- `customFields` — a single contact custom field object `{ id, value: [..] }`.
-- - `checkedIn` indicates if the attendee was marked as actually attending the event.  This is alternatively referred to as attending, being checked in, participating, etc.
+**Key inputs:** `title` (case-insensitive substring match, 3–15 characters), plus status and date filters if the caller gave them. There is no event-ID input. When an ID is already known, SKILL.md skips Step 1.
 
 **Behavior to design around:**
-- Partial-update semantics: only the fields you supply change; omitted fields are untouched. Exception: a `customFields` entry fully replaces that field's answer set. Never send a full record snapshot — send only the fields the user explicitly confirmed changing.
-- `registrationType` needs the type's ID, which the user will not have. Take it from `attendee_details` (current type) or `event_details` (the event's type list). If the target type's ID is not in either response, SKILL.md requires a STOP — never guess an ID.
-- The tool accepts at most two of the three category objects per call. If the user's changes span all three categories (`contact` + `registration` + `customFields`), split into two sequential calls. Each call needs its own before/after preview and its own explicit confirmation — never fold a second category into a call that was only previewed for the first.
-- Unmatched attendee IDs land in `notFound`, not an error response. Check the `notFound` list in the response and treat any hit there as a hard stop — surface it to the user rather than treating the call as a silent no-op.
 
-## `Cvent_MCP:find_session`
+- With no filters, it returns active events oldest-modified first. It is not a "most recent events" call. Always pass `title` when you have a name.
+- Slugs such as `acmecon26` are a compressed form of the real title ("Acme Con 2026"). Because `title` is a plain substring match, `acmecon` never matches a spaced title. SKILL.md Step 1 sets the three-call sequence (S1, S2, S3). NEVER make a fourth search call.
+- More results than one response on a title search means more events match. SKILL.md treats this as a candidate list and asks for a longer name. It does not page.
 
-**Use for:** resolving a session name or description to a session ID within an already-resolved event (Pattern 2, Step 3).
+**Returns:** `id`, `title`, `status`, `startDate` (optional) and `location` `{ city, venueName }` per event.
 
-**Key inputs:** `event` — nested object `{ id: <event ID> }` (same pattern as `find_attendees` — required, scopes the search to one event); `title` or equivalent name filter for the session.
+### `event_details`
 
-**Behavior to design around:**
-- Session names within a single event are frequently similar ("Keynote — Day 1," "Keynote — Day 2," "Workshop: Intro," "Workshop: Advanced") — expect multi-match results and always surface candidates rather than picking the first hit.
-- If no session matches the search term as given, don't retry with a loosened filter without telling the user — stop and report what was searched so they can clarify.
-- Verify the tool's exact parameter names against the live tool schema before calling; the `title` filter name and match semantics (substring vs. exact) may differ from `find_events`. If the tool is not present in the tool list, SKILL.md Step P2-0 requires a STOP — DO NOT simulate the call.
+**Use for:** the event timezone before a time-based session search (`references/writes.md` Step P3-4). The skill doesn't call it to check an event ID; Step 2 catches an ID that doesn't exist.
 
-**Returns:** session records — at minimum a session ID and display name, plus any capacity or date fields available. Use the session ID (not the name) in the write calls below.
+**Behavior to design around:** unmatched IDs land in `notFound`, not an error. A malformed ID fails the whole call.
 
-## `Cvent_MCP:add_session_registration`
+### `find_attendees`
 
-**Use for:** registering an already-resolved attendee into an already-resolved session (Pattern 2, add branch).
+**Use for:** resolving attendees in an event that is already resolved.
 
-**Key inputs:** `attendee` (attendee ID), `session` (session ID) — both must be resolved before this call; never pass names or unconfirmed IDs.
+**Key inputs:** `event` is a **nested object**, `{ id: <event ID> }`, not a flat `event.id` key. It is **required** on every call, including cursor calls. The tool has no path that searches across events, which is the guardrail this skill enforces. Pass only the filters the user or caller gives.
 
 **Behavior to design around:**
-- If the attendee is already registered for the session, the tool will return an error — surface it exactly as returned rather than treating it as a no-op success.
-- If the session is at capacity, the tool will return an error — surface it and ask the user how to proceed rather than silently failing.
-- Verify exact parameter names (`attendee`, `session`) against live documentation; nested-object vs. flat-string conventions vary across Cvent MCP tools.
 
-## `Cvent_MCP:remove_session_registration`
+- Returns a slim record per attendee: `id`, `event.id` and `contact` (firstName, lastName, email, company). Enough for the identifier map and the company grouping, not enough for a preview.
+- Paging: pass `nextCursor` back as `cursor` together with `event = { id }` and no other filters. A cursor-only call is rejected because `event` is required. The page limit is set once in SKILL.md Step 2; it is a tuning setting, not a tool limit.
+- `name` is a case-insensitive **starts-with** match on first OR last name. `name: "Bethany Cross"` does not find first name "Bethany" with last name "Cross".
+- `registrationStatus` is an **array**, not one string.
+- `registrationType` matches **by name**, not ID.
+- `checkedIn` (boolean filter) means the attendee was marked as at the event. It is NOT in the slim record; read it from `attendee_details`. The wording that maps to it is in `references/direct-mode.md` Step P1-1.
 
-**Use for:** removing an already-resolved attendee from an already-resolved session (Pattern 2, remove branch).
+#### Company matching
 
-**Key inputs:** `attendee` (attendee ID), `session` (session ID) — same requirement as `add_session_registration`.
+- **Match type:** `company` is a case-insensitive **starts-with** match. `company: "Summit"` returns every "Summit Ridge Technologies" attendee. A short value can return other companies with the same prefix, so every output uses the stored company string, not the value as given.
+- **One string per call.** SKILL.md Step 2's company rule makes one call per company value. Never drop the `company` filter to filter companies yourself.
+- **Near matches are common.** Stored strings often differ from what a user types by spacing or a legal suffix (for example "Terra Nova Foods" vs stored "TerraNova Foods"). A zero-result company filter is not proof that no such attendees exist. SKILL.md Step 2's diagnostic call and near-match rule handle this.
+
+### `attendee_details`
+
+**Use for:** the full record of 1–50 attendees already resolved: Pattern 1 enrichment and the Pattern 2 registration-edit context (SKILL.md Step 4).
 
 **Behavior to design around:**
-- If the attendee is not currently registered for the session, the tool will return an error — surface it rather than treating it as a success.
-- Verify exact parameter names against live documentation; the shape likely mirrors `add_session_registration` but confirm before calling.
 
+- Unmatched IDs land in `notFound`.
+- Returns contact fields, registration status, registration type (name and ID), admission item, check-in status, notes, registration question answers and contact custom field answers.
+- Fields with no value are often left out rather than returned as null. Treat `false` or a missing `checkedIn` as not checked in.
+- Current values for a **contact** edit come from `list_contacts`, not from this tool. Contact data is account-wide, and `list_contacts` returns the `contact.id` that `update_contact` needs.
+
+## Sessions
+
+### `list_sessions`
+
+**Use for:** finding a session ID in an event that is already resolved (Pattern 3).
+
+**Key inputs:** `event = { id: <event ID> }` on every call. `references/writes.md` Step P3-4 picks one search filter (`title`, `location`, or `startAfter` / `startBefore`).
+
+**Behavior to design around:**
+
+- Session names in one event are often alike ("Keynote — Day 1", "Keynote — Day 2"). Expect several matches and list them; never pick the first.
+- There is no cursor. When `truncated` is true, ask the user to narrow the search.
+- Time filters are date-times. Build them in the event's timezone (from `event_details`), not UTC by default.
+
+**Returns:** each session's `id`, `title`, start and end times, `location`, `status` and `openForRegistration`. It returns no capacity. Use the session `id`, not the title, in the write calls.
+
+### Session write tools
+
+`create_session_registration` and `delete_session_registration`:
+
+- Take `{ session: { id }, attendee: { id } }`. Both IDs must be resolved and confirmed first. Never pass names.
+- Need the event's registration path to allow registration changes. Without it, the call fails.
+- Have no documented error code for a full session or an existing enrollment.
+- Are eventually consistent. A read right after the write may not show the change.
+
+**`create_session_registration`** (Pattern 3, add). Returns `accepted`. `accepted: true` means the request was accepted for processing. It does NOT mean the attendee is enrolled. Never report the attendee as enrolled from this response. Never retry an accepted request. Known rejection: Cvent rejects a session limited to other registration types. Report the error; don't retry and don't change the registration type.
+
+**`delete_session_registration`** (Pattern 3, remove). Returns no `accepted` flag.
+
+- Destructive. The attendee may lose a seat in a capacity-limited session and may not be able to register again.
+- Admin only. Other planners and attendees get a permission error.
+- Not for waitlist requests, "all sessions" requests or cancelling the whole registration (that is `update_attendee_registration`).
+- Known rejection: an included session comes with the registration and can't be removed by itself. Report it; don't fall back to another write.
+
+## Registrations and invites
+
+### `create_invitee`
+
+**Use for:** adding a person to an event's invitation list (Pattern 4). It never registers anyone.
+
+**Key inputs:** `event = { id }`; `contact` as either `{ id }` or `{ email, firstName, lastName }` (when `id` is given, it wins); `invitationList = { id }` only when the user names a list, otherwise the event's default list is used.
+
+**Behavior to design around:**
+
+- With `email`, `firstName` and `lastName`, the tool resolves the contact by exact email, narrowed by name. One match: that contact is used as it is, and the names sent never change it. No match: a new contact is created with only email, firstName and lastName. Company, title and other fields are not saved.
+- It takes no status, registration type, admission item, answers or email flag. Nothing this tool does can complete a registration or create a fee.
+- Returns `attendee.id` (an attendee ID, not a contact ID), `contact { id, created }` and status `No Response`. `contact.created` says whether this call created the contact.
+
+**Errors:**
+
+| Error | What the skill does |
+| --- | --- |
+| `ATTENDEE_ALREADY_EXISTS` | Report it with `existingAttendee.id`. Don't retry. For a register request, use that ID for the registration step. |
+| `CONTACT_AMBIGUOUS` | List the `errorDetails` candidates and ask which one. Retry with that `contact.id`. Never pick. |
+| `TOOL_ERROR` | Say a contact may have been created. Retry only after the user says yes. |
+| Any other error | Report it. Don't retry. |
+
+Nothing is written on any error except `TOOL_ERROR`, which may leave a new contact.
+
+### `update_attendee_registration`
+
+**Use for:** registration edits on an existing attendee: status (including cancel and register), registration type, admission item, note, reference ID, visibility and registration question answers (Patterns 2 and 4).
+
+**Key inputs:** `attendee = { id }`, `event = { id }` (must match the attendee's event), and `registration`, a partial update.
+
+**Behavior to design around:**
+
+- **Admission item.** A new status of `Accepted`, `Cancelled`, `Pending Approval` or `Denied Approval` needs `admissionItem = { id }`.
+- **Status the skill can't set.** `No Response` and `Waitlisted` can't be set.
+- **Allowed status changes.** A disallowed change returns `INVALID_STATE_TRANSITION`. The skill checks the main case before the preview: `Cancelled` is allowed only from `Accepted` or `Pending Approval`.
+- **Email.** `emailConfirmation` sends the attendee an email for a status change and is off unless set. Set it only from the user's answer to the cancellation-email question (`references/writes.md` Step P2-4). A change with no status change never sends email.
+- **Money effects.** `Accepted` may charge, a registration type change may reprice, and `Cancelled` may refund or add a fee. The preview must say so.
+- **Direct writes.** A change to `Visited`, or one that leaves the attendee at `No Response`, `Visited`, `Declined`, `Cancelled` or `Waitlisted`, accepts only `status`, `note` and `referenceId`.
+- **Result `state`:**
+  - `COMPLETED`: the change is written.
+  - `PROCESSING`: processing continues after the call returns. The attendee may still show the old values. Re-read with `attendee_details` and don't report the change as done until the re-read shows it.
+  - `FAILED`: nothing was written. `errorCode` says why.
+- **`CONFLICT`:** nothing was written. Re-read the attendee and show the user before any retry.
+- **IDs.** The registration type and admission item IDs come from `attendee_details`. This skill has no tool that lists an event's registration types or admission items. When an ID isn't in a response the skill already has, the skill stops. Never guess an ID.
+
+### `update_attendee`
+
+Roles only (moderator, speaker room, video host and similar). No pattern in this skill calls it; if a user asks to change a role, tell them it isn't supported in this skill. Some connectors still show an older schema for this tool, with `contact` and `registration` objects. Don't use them. Contact edits go to `update_contact`, and registration edits go to `update_attendee_registration`.
+
+## Contacts
+
+All 3 tools work on address-book contacts, not event registrations. **A contact is account-wide: one edit changes the contact in every event.** They accept and return only a standard-field allowlist; the fields this skill writes are listed in `references/writes.md` Step P2-3. Date of birth, SSN, passport and national ID are never accepted or returned.
+
+### `list_contacts`
+
+**Use for:** getting `contact.id` and the current values before `update_contact`, and checking whether a contact exists before `create_invitee`.
+
+**Key inputs:** at least one filter; filters combine with AND.
+
+- `email` with `match = 'exact'`. This is the skill's standard lookup. `match` defaults to `startsWith`, which can return other contacts.
+- `contact = { id }`: direct lookup. Other filters are ignored. An unknown ID returns an empty list, not an error.
+- `include = ['customFields']`: adds custom field answers `{ id, name, value[] }`. Send it when the request touches a custom field.
+
+**Behavior to design around:**
+
+- No free-text search. Custom fields and groups can't be filters.
+- An exact email can still return 2 or more contacts when the account allows duplicate emails. List them and ask which one; never pick.
+
+### `create_contact`
+
+**Use for:** creating a contact with more than email and names, before `create_invitee` (Pattern 4, extra fields).
+
+**Behavior to design around:**
+
+- Email is the duplicate key. If the email exists, nothing is created and the tool returns `CONTACT_ALREADY_EXISTS` with `existingContact.id`. Use that ID; don't retry. If `existingContact` is missing, call `list_contacts` with the email and `match = 'exact'`.
+- On `TOOL_ERROR`, call `list_contacts` with the email and `match = 'exact'` before any retry, because the contact may have been created.
+- It doesn't add the contact to an event. That is `create_invitee`.
+
+### `update_contact`
+
+**Use for:** contact field edits: standard fields and contact custom fields (Pattern 2).
+
+**Key inputs:** `contact = { id }` (from `list_contacts`), plus `standardFields`, `customFields[]` (`{ id, value[] }`), or both in one call.
+
+**Behavior to design around:**
+
+- Partial update. Omitted fields don't change. Send only the fields the user confirmed.
+- A `customFields` entry replaces that field's whole answer. `value: []` clears it.
+- To clear a standard field, send `null`. `email`, `firstName` and `lastName` can't be cleared.
+- **Can't be undone.** Overwritten values can't be recovered, and the change applies in every event.
+- If both sections are sent and the custom-field write fails, the standard fields stay saved. Report which part was written from the `updated` list.
+- **`CONFLICT`** means the new email belongs to another contact. Re-read with `list_contacts` and tell the user. Don't retry with the same values.
+
+**Returns:** `contact.id` and `updated { standardFields[] names, customFields[] ids }`.
 
 🛠️ Generated by AI - edited and modified by a human

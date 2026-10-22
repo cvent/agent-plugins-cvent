@@ -47,8 +47,7 @@ The field names match the search's but the meanings do not always; these are the
    group size instead, because attendees are not all in one room unless the draft says so.
 2. These are size buckets such as `FOUR_THOUSAND_SQ_FT`, usually estimated from headcount rather
    than stated by the planner. Add an area filter only when the planner stated the figure in the
-   conversation; this takes precedence over the largest-room filter's own guidance to include it
-   whenever an RFP has one.
+   conversation, even when the draft carries one.
 3. The supplier-rate filter means rates the planner paid before and can exclude venues with no
    history.
 
@@ -56,7 +55,7 @@ Guest-room check-in and check-out dates are not event dates.
 
 ## After the search
 
-The shortlist summary names the RFP as the source of the brief and mentions any estimated value used
-as context. When the planner changes a value that is also in the RFP—"make it 300 people"—search
+The headline and How I searched name the RFP as the source of the brief and mention any estimated
+value used as context. When the planner changes a value that is also in the RFP—"make it 300 people"—search
 with the new value and note that the RFP still says the old one; updating the RFP belongs to the
 RFP skills.
