@@ -1,6 +1,6 @@
 # Lookup Result Template
 
-Output this for Pattern 1 (Lookup) in direct mode (COPY EXACTLY). `references/direct-mode.md` Step P1-4 defines row order, the `Checked in` column, and enrichment columns.
+Output this for Pattern 1 (Lookup) in direct mode (required content). `references/direct-mode.md` Step P1-4 defines row order, the `Checked in` column, and enrichment columns.
 
 ## Main table
 

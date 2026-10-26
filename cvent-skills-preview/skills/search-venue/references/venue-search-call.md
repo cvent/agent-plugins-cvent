@@ -4,6 +4,9 @@ Some hosts summarize the tool's input schema before you see it: the filter shape
 empty objects, and nullable fields as untyped. This call shows the argument shape. The live schema
 and the tool's error messages still govern field meanings and values.
 
+Contents: the brief, the first call, what the call shows (destination, "hotels", division names,
+wrapper children, dates, result size), and the "show me more" call with `excludeVenueIds`.
+
 Brief: "Hotels in San Diego for a 120-person sales kickoff, March 9–11, 2027. We need a general
 session room for all 120 and about 60 guest rooms. No Hilton properties."
 
@@ -100,3 +103,17 @@ What the call shows:
   "excludeVenueIds": ["<venueId of shown venue 1>", "<venueId of shown venue 2>"]
 }
 ```
+
+## Gotchas
+
+Each of these either fails silently or costs a rejected call:
+- "Hotels" means all four hotel types: an OR of `HOTEL`, `BOUTIQUE_HOTEL`, `LUXURY_HOTEL`, and
+  `RESORT`.
+- `subnationalDivisions` takes full names: "California", "British Columbia".
+- AND, OR, and NOT take their child filters as an array under `expression`.
+- A nightly budget or room-rate target ("$250/night", "under $300 a night", "rooms around
+  $200") is not rate history. No filter applies a budget, so it stays in `searchText` in the
+  planner's words and is disclosed in How I searched as not filtered. `SUPPLIER_RATE_HISTORY`
+  means rates the planner's account has paid before ("where we've paid under $250 before",
+  "based on our rate history") and can exclude venues with no history with that account; a
+  budget that reaches it is a misread, not a stronger search.

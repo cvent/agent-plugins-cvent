@@ -1,9 +1,9 @@
 # Search outcomes
 
-Respond to what the tool actually established. A shortlist is built only from venues the search
-returned, since those are the venues the planner can select and send an RFP to from here; a failed
-or empty search produces no shortlist, and a venue you know of is never presented as a search
-result. Talking about the destination, or about venues you know, is still fine when it is said as
+Respond to what the tool actually established. Options are built only from venues the search
+returned, since those are the venues the planner can put in the cart and send an RFP to from here;
+a failed or empty search produces no options, and a venue you know of is never presented as a
+search result. Talking about the destination, or about venues you know, is still fine when said as
 your own knowledge.
 
 A failed call carries an error `code`. Match it to an outcome below:
@@ -17,7 +17,7 @@ A failed call carries an error `code`. Match it to an outcome below:
 
 ## Broad or weakly differentiated results
 
-Broad results are still useful results. Present the shortlist honestly, then suggest exactly one
+Broad results are still useful results. Present the options honestly, then suggest exactly one
 high-impact refinement grounded in the brief, a visible difference among the results, or a
 capability supported by the live input schema. Prefer feasibility criteria—capacity, meeting space,
 guest rooms, and geographic scope—before atmosphere or amenities. Apply no refinement without the
@@ -37,7 +37,7 @@ they already authorized that flexibility, a new search may use it; state exactly
 ## Rejected call
 
 A rejected call did not test the brief. Correct the call once when the error message or the worked
-call from SKILL.md step 4 makes the fix unambiguous and the correction
+call in venue-search-call.md makes the fix unambiguous and the correction
 preserves every stated need. If a correction would alter or remove a
 need, explain the unsupported constraint in planner language and ask what may change. Do not expose
 validation details or retry with a weakened brief.

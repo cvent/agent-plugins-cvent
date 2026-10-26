@@ -8,8 +8,10 @@ description: "Send a Cvent RFP (request for proposal) to the venues on it, wheth
 Puts a created RFP in front of venues. Sending cannot be undone and cannot be repeated for a
 venue, so this skill is short and every step before the send is a check.
 
-Read `references/venues.md` before any supplier call and `references/presentation.md` before
-the report in Step 5.
+Tools: `mcp__Cvent__send_rfp`, `mcp__Cvent__update_rfp_suppliers`.
+
+Read `references/venues.md` before any supplier call or cart read and `references/presentation.md`
+before the report in Step 5.
 
 ---
 
@@ -36,7 +38,9 @@ created first and hand to `create-rfp`.
 Sending needs at least one venue with status `NOT_SENT` on the RFP.
 
 - **RFP created in this conversation:** the venue list is known from the create and supplier
-  responses. Use it.
+  responses, plus any card clicks: when venue cards were shown and no confirmation has listed
+  the venues yet, read the cart first (`references/venues.md`, The cart), attach new ones with
+  `mcp__Cvent__update_rfp_suppliers`, and show them in Step 3. A yes to a confirmation needs no read.
 - **RFP created elsewhere (manage link or pasted ID):** no tool returns its status or venue
   list, and an RFP reached by its manage link has often been sent already. Say so in one line and
   ask about state, not just venues: "I can't see this RFP's venues or status from here. Has it
@@ -143,6 +147,12 @@ Nothing else. No closing offer beyond the next steps line. This is one reply; no
   notified as soon as it's sent, whether that message was Step 3 here or the send step in `create-rfp`.
 - **Never send on assumption.** If the venue list is unknown, ask or attach; do not call
   `mcp__Cvent__send_rfp` to discover it.
+- **Silent tool calls.** A cart read, a reference read and every call before the report happen
+  without a word; a line between tool calls reaches the planner. The report is the only text.
+- **Card clicks never reach the transcript.** Read the cart before a confirmation when cards were shown (never after the yes),
+  searching your tools for "widget context" when the read tool is not loaded; typed names add to
+  the read, never replace it. With no read tool, ask which venues were added. Never attach a name
+  used only as an example, and never send to a venue the planner has not seen in the confirmation.
 - **Arrays over templates.** The sent venues table comes from the response's `suppliers` array;
   attachments are reported from `suppliersAdded`.
 - **No invented IDs or contacts.** Venue IDs come only from the sources in `references/venues.md`.

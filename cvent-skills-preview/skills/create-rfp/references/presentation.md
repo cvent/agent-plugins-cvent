@@ -103,6 +103,25 @@ Never a menu of equivalents, never a save choice, never "Change anything?" as a 
 line; the open items end the reply. A choice inside an open item is one line ("Monday 1 to Thursday 4, or Tuesday 2 to Friday 5?"),
 never a nested list. Open ended questions stay as plain text after the table.
 
+## Resuming after an aside
+
+A question outside the current step (what a field means, the weather, the area, what happens after
+sending) gets a brief answer, then one bold line that puts the planner back on the step they were
+on, as its own paragraph with nothing after it. The line is the short form of that step's next
+step line:
+
+| Where the flow stands | Resume line |
+|---|---|
+| Open items remain | **To finish your RFP:** {the first open item, as one short question}. |
+| Draft complete, no venues | **Your RFP is ready for venues.** Reply Go to find {city} hotels, or tell me what to change. |
+| Venues attached, not sent | **Ready to send your RFP to these {N} venues?** Reply Send to proceed. |
+| Sent | None; the flow is done. |
+
+When the answer bears on the RFP (a cold rooftop evening, a dietary need, an accessibility
+question), one clause before the line offers to add it to the RFP as a note ("I can add a request
+for a heated rooftop or an indoor fallback to your RFP."). One offer at most. The resume line never
+repeats the table, the venue list or the full next step line.
+
 ## Links
 
 A URL is never shown as a bare address when it can be avoided. The manage link is a labelled

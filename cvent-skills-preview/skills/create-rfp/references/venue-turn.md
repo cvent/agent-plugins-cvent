@@ -16,3 +16,4 @@ its own turn, after the draft is complete:
 | No destination | Ask for it as an open item in the draft turn; the next action appears once it is known. |
 | Venue search not available in this session | Say so in one line and give the routes: enable the Cvent venue search connector, or paste Cvent venue profile links. Never substitute a web search. If the planner asks for ideas anyway, label any web results as not Cvent venues, which cannot be attached or sent to from here, and offer no add or send on them. |
 | Search returns nothing | Say so and offer to widen it or carry on with the brief. No loop. |
+| Any reply after the shortlist ("add 1 and 3", "attach", "done", "I've added two", "send") | Read the cart first, per `venues.md` The cart, then attach and continue with SKILL.md Step 6. A click alone never reaches the conversation, so a short reply is how the planner hands over their clicks. |

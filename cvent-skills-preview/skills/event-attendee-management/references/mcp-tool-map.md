@@ -29,7 +29,7 @@ A write tool may be missing from the user's Cvent connection. The tool availabil
 
 - **Never send `userIntent`.** Some schemas list it as optional. The platform adds it.
 - **PII.** `attendee_details` and `list_contacts` return phones and addresses. Output only the fields the user asked for or the preview needs.
-- **Errors.** A tool error stops the flow. Report it in plain words. DO NOT retry unless the mode file's error rule for that tool says so.
+- **Errors.** A tool error stops the flow. Report it in plain words. DO NOT retry unless the mode file's error rule for that tool says so. DO NOT change a payload's shape or ID format to get around an error, and DO NOT describe a schema that no tool result shows.
 
 ## Paging
 
@@ -155,14 +155,14 @@ Nothing is written on any error except `TOOL_ERROR`, which may leave a new conta
 
 **Use for:** registration edits on an existing attendee: status (including cancel and register), registration type, admission item, note, reference ID, visibility and registration question answers (Patterns 2 and 4).
 
-**Key inputs:** `attendee = { id }`, `event = { id }` (must match the attendee's event), and `registration`, a partial update.
+**Key inputs:** `attendee = { id }`, `event = { id }` (must match the attendee's event), and `registration`, a partial update. Send all three as JSON objects, never as JSON-encoded strings, even when the tool's schema arrives with no properties. String-encoded arguments have returned `Cannot convert value to Uuid`.
 
 **Behavior to design around:**
 
 - **Admission item.** A new status of `Accepted`, `Cancelled`, `Pending Approval` or `Denied Approval` needs `admissionItem = { id }`.
 - **Status the skill can't set.** `No Response` and `Waitlisted` can't be set.
 - **Allowed status changes.** A disallowed change returns `INVALID_STATE_TRANSITION`. The skill checks the main case before the preview: `Cancelled` is allowed only from `Accepted` or `Pending Approval`.
-- **Email.** `emailConfirmation` sends the attendee an email for a status change and is off unless set. Set it only from the user's answer to the cancellation-email question (`references/writes.md` Step P2-4). A change with no status change never sends email.
+- **Email.** `emailConfirmation` is off unless set, and a change with no status change never sends email. A cancellation email cannot be sent through this tool: `emailConfirmation: true` on a change to `Cancelled` returns `VALIDATION_FAILED`. This skill always sends `false` on a cancel and leaves the field out of every other write (`references/writes.md` Step P2-6).
 - **Money effects.** `Accepted` may charge, a registration type change may reprice, and `Cancelled` may refund or add a fee. The preview must say so.
 - **Direct writes.** A change to `Visited`, or one that leaves the attendee at `No Response`, `Visited`, `Declined`, `Cancelled` or `Waitlisted`, accepts only `status`, `note` and `referenceId`.
 - **Result `state`:**

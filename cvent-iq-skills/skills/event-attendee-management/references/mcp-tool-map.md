@@ -162,7 +162,7 @@ Nothing is written on any error except `TOOL_ERROR`, which may leave a new conta
 - **Admission item.** A new status of `Accepted`, `Cancelled`, `Pending Approval` or `Denied Approval` needs `admissionItem = { id }`.
 - **Status the skill can't set.** `No Response` and `Waitlisted` can't be set.
 - **Allowed status changes.** A disallowed change returns `INVALID_STATE_TRANSITION`. The skill checks the main case before the preview: `Cancelled` is allowed only from `Accepted` or `Pending Approval`.
-- **Email.** `emailConfirmation` sends the attendee an email for a status change and is off unless set. Set it only from the user's answer to the cancellation-email question (`references/writes.md` Step P2-4). A change with no status change never sends email.
+- **Email.** `emailConfirmation` is off unless set, and a change with no status change never sends email. A cancellation email cannot be sent through this tool: `emailConfirmation: true` on a change to `Cancelled` returns `VALIDATION_FAILED`. This skill always sends `false` on a cancel and leaves the field out of every other write (`references/writes.md` Step P2-6).
 - **Money effects.** `Accepted` may charge, a registration type change may reprice, and `Cancelled` may refund or add a fee. The preview must say so.
 - **Direct writes.** A change to `Visited`, or one that leaves the attendee at `No Response`, `Visited`, `Declined`, `Cancelled` or `Waitlisted`, accepts only `status`, `note` and `referenceId`.
 - **Result `state`:**

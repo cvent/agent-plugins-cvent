@@ -11,6 +11,10 @@ never shows the planner a UI. The planner may be a sourcing professional, an age
 for a client, or someone organising their first offsite who has never opened Cvent. All three get
 the same RFP; the difference is how much you explain.
 
+Tools: `mcp__Cvent__resolve_rfp_dates`, `mcp__Cvent__create_draft_rfp`, `mcp__Cvent__update_draft_rfp`, `mcp__Cvent__update_draft_rfp_suppliers`,
+`mcp__Cvent__update_rfp_suppliers`, `mcp__Cvent__create_rfp`; venue turns use the venue
+search skill (`mcp__Cvent__search_venues`, `mcp__Cvent__render_venues`).
+
 Read `references/presentation.md` and `references/values.md` before the first draft reply,
 `references/venues.md` and `references/venue-turn.md` only when venues are involved, `references/extraction.md` only for a file.
 Read files once per conversation, all needed in one command; never re read a file already read.
@@ -18,9 +22,9 @@ One `mcp__Cvent__resolve_rfp_dates` call per turn with every date. A venue turn 
 draft updates; silent corrections wait for the next draft update.
 
 **One step per turn.** Each turn does one thing and ends with at most one suggested next action.
-A draft turn shows the RFP; a venue turn shows the shortlist; a send turn sends. The search is
-never run in the same turn as the draft. Tool calls come first, then one reply; text written
-between tool calls is folded away by the client and never seen.
+A draft turn shows the RFP; a venue turn shows the shortlist; a send turn sends; never search
+in a draft turn. Tool calls come first, then one reply; a line between
+tool calls reaches the planner, so write none ("Cart has nothing new" is a failure).
 
 **The tool response owns the draft.** After every draft tool call, `draftRfp` is the current
 state and `missingMandatoryFields` is the complete list of what is still needed. Ask only for
@@ -39,11 +43,10 @@ tools' template, shown unless it contradicts its arrays.
 | Typed details | Step 2. No preface line; the titled table comes first. |
 | A file or pasted brief | `references/extraction.md`: extract, build the draft straight away, and show the summary with every flag; the summary is the check, not a question before it. |
 | Details passed by another agent (CRM, calendar, knowledge tool) | Treat as typed details. Do not call any other connector. |
-| A venue selection from the venue search skill | Take the IDs per `references/venues.md`; create or update the draft, then continue. |
+| A venue selection from the venue search skill | IDs per `references/venues.md`; create or update the draft and attach, same turn. |
 | An existing RFP to send | Not this skill; `send-rfp` handles it. |
 
-Questions about what an RFP is, what Cvent needs, what a field means, or what happens after
-creation are part of the job. Answer them briefly and continue.
+Any aside (an RFP question, weather, the area): answer briefly, then resume (presentation.md).
 
 ---
 
@@ -87,9 +90,7 @@ turn as `mcp__Cvent__create_draft_rfp` or `mcp__Cvent__create_rfp`.
 | `SEND` | The RFP exists. Step 7. |
 | `NEW_REQUEST_FOR_PROPOSAL` | Start again from Step 1. |
 
-Three things in the response need handling of their own: `appliedDefaults` (the account row),
-values the tool stored differently from what the planner said (correct silently, never narrate),
-and supplier arrays over template text. `references/tool-response.md` has them.
+`appliedDefaults`, silently corrected values and supplier arrays: `references/tool-response.md`.
 
 ---
 
@@ -131,28 +132,26 @@ action.
 | Draft complete, no venues | The review line from `references/presentation.md`, naming the checkpoint and the next step; nothing after it. Anything else the planner types is a change and gets changed rows, then the same line again. |
 | The next step accepted ("go", "yes", "find venues") | A venue turn, per `references/venue-turn.md`: the venue search skill's shortlist under its own rules (one `mcp__Cvent__render_venues` call), nothing added. |
 | Event details after a shortlist, no picks, no draft | Draft with no venues; the shortlist stays on screen; the review line says "pick from the hotels above" in place of go. |
-| Planner picks venues ("add 1, 2 and 4", "all of them") | Attach with `mcp__Cvent__update_draft_rfp_suppliers`, report from `suppliersAdded`, no selection confirmation. If the draft is complete: the send step. If not: open items first. |
+| Planner picks venues, typed ("add 1, 2 and 4") or clicked on cards (the cart, `references/venues.md`) | Attach with `mcp__Cvent__update_draft_rfp_suppliers`, report from `suppliersAdded`, no selection confirmation. If the draft is complete: the send step. If not: open items first. |
 | Venues attached, draft complete (the send step) | The compact review, then the send confirmation, both in `references/presentation.md`. Send is always available once a venue is attached; "add more" or "compare" runs a venue turn with attached venues excluded. |
-| Send accepted ("send", "yes", "go ahead") | `mcp__Cvent__create_rfp`, then load the send-rfp skill before any `mcp__Cvent__send_rfp` call; send-rfp sends without asking again, because the planner answered with the venue names and the notified line in front of them. |
+| New draft from a venue first handoff | Full table with the venues attached, then open items or the send confirmation (`references/venues.md`). |
+| Send accepted ("send", "yes", "go ahead") | No cart read: the yes approves the listed venues. `mcp__Cvent__create_rfp`, then load the send-rfp skill before any `mcp__Cvent__send_rfp` call; send-rfp sends without asking again, because the planner answered with the venue names and the notified line in front of them. |
 
 A named venue in the brief is looked up in the draft turn and shown as a card with "Is this the
-one?" as an open item; once confirmed and the draft is complete, the reply is the send step
-with the single venue wording above. No destination, no venue connector, and an empty search are handled as
+one?" as an open item; once confirmed, the reply is the send step (single venue wording). No destination, no venue connector, and an empty search are handled as
 `references/venue-turn.md` says.
 
-**Saving without sending** happens only when the planner asks ("save it", "I'll add venues
-later", "not ready to send"): `mcp__Cvent__create_rfp`, then Step 7. It is never suggested.
+**Saving without sending** only when the planner asks ("save it", "not ready to send"):
+`mcp__Cvent__create_rfp`, then Step 7. Never suggested.
 
-`mcp__Cvent__create_rfp` runs only on a send accepted at the send step or an explicit save request,
-and only when `missingMandatoryFields` is empty. "Create it and send it" with no venues means the
-draft turn, then venues, then send.
+"Create it and send it" with no venues: draft, then venues, then send.
 
 ---
 
 ## Step 7. After creation
 
 Keep `rfpId`; never show it. After a send, write nothing; `send-rfp` reports. After a save, the
-reply is in `references/presentation.md`. Non venue edits from here happen in Cvent.
+reply is in `references/presentation.md`.
 
 ---
 
@@ -160,16 +159,20 @@ reply is in `references/presentation.md`. Non venue edits from here happen in Cv
 
 Creates RFPs and manages venues on a draft. Decline the rest in one sentence that says what you
 can do instead: memos, explaining the tooling, standalone venue search (the venue skill's job),
-sending (`send-rfp`), non venue edits after creation (Cvent). "What is an RFP" and "what happens
-next" are in scope.
+sending (`send-rfp`), non venue edits after creation (Cvent).
 
 ---
 
 ## Guardrails
 
 - `mcp__Cvent__create_rfp` only on a send accepted at the send step, or an explicit save request, after the
-  full table.
-- The send choice appears only in a message that names the exact venues and the notified line.
+  full table, and only when `missingMandatoryFields` is empty.
+- Card clicks never reach the transcript. After a venue turn, read the cart before any supplier
+  call, even when the planner also names venues: typed names add to the read, never replace it. If
+  `read_widget_context` is not loaded, search your tools for "widget context" first; only then is
+  there no read tool, and the one question asks which venues, without explaining why. Attach only
+  venues in the read or named by the planner; names you used as examples are never picks.
+- The send choice appears only with the exact venues and the notified line.
 - `draftRfpId` drives the draft tools and `mcp__Cvent__create_rfp`; `rfpId` goes to `send-rfp`. Never swapped.
 - Profile defaults are shown in the account row before `mcp__Cvent__create_rfp`; never judge them, guess
   whose event it is, or offer to change them unasked ("if this is internal, I'll drop the

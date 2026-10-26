@@ -12,15 +12,17 @@ A user asks to look up attendees (Pattern 1), change one attendee's contact or r
 
 ## Output rules for Resolution steps
 
-- **STOP** → output the stop message exactly, then each `notes` line verbatim on its own line. Nothing else.
+- **STOP** → output the stop message, then each `notes` line verbatim on its own line. Nothing else.
 - **Step 1 candidate handling** → output the Candidate List Template from SKILL.md, then any `notes` lines.
-- **Step 2 page limit reached** → STOP. Output exactly: `I have loaded [N] attendees so far ([pages] pages) and more exist. Reply "continue" to load the next batch, or narrow the filter by company, registration type, or check-in status.` On "continue" → resume Step 2 as SKILL.md's paging rule defines, then re-apply Step 2 result handling to all records fetched. On any other reply → treat it as a new filter and restart Step 2.
-- **Step 2 capped with no cursor** → STOP. Output exactly: `I have loaded [N] attendees and more exist, but Cvent returned no way to load the rest. Narrow the filter by company, registration type, or check-in status.`
+- **Step 2 page limit reached** → STOP. Output: `I have loaded [N] attendees so far ([pages] pages) and more exist. Reply "continue" to load the next batch, or narrow the filter by company, registration type, or check-in status.` On "continue" → resume Step 2 as SKILL.md's paging rule defines, then re-apply Step 2 result handling to all records fetched. On any other reply → treat it as a new filter and restart Step 2.
+- **Step 2 capped with no cursor** → STOP. Output: `I have loaded [N] attendees and more exist, but Cvent returned no way to load the rest. Narrow the filter by company, registration type, or check-in status.`
 - **Step 2 zero attendees with a `company` filter** → output the near-match table from `templates/lookup-result.md` if Step 2 found near matches, then each `notes` line.
 
 ## Intent detection (REQUIRED before any tool call)
 
-Match the user's prompt against every row of this table. If exactly one row matches, use it. If 2 or more rows match, or no row matches → ask, using the Intent Clarification Template. DO NOT call any tool first.
+First apply the SKILL.md Scope **Out of scope** table. If the request is out of scope → output its decline line and stop. DO NOT call any tool.
+
+Then match the user's prompt against every row of this table. If exactly one row matches, use it. If 2 or more rows match, or no row matches → ask, using the Intent Clarification Template. DO NOT call any tool first. Vague verbs such as "handle", "deal with", "sort out", "take care of" + an attendee match no row; they always go to the Intent Clarification Template, and the event and attendee named in the prompt are kept for the chosen pattern.
 
 | Prompt contains | Pattern |
 | --- | --- |
@@ -37,7 +39,7 @@ A prompt can match both Pattern 2 rows (for example a title change and a registr
 
 A question such as "did Bob register for the Tuesday workshop" or "is Sam registered for the keynote" is a lookup, not a session add; it matches only the Pattern 1 row.
 
-Intent Clarification Template (COPY EXACTLY):
+Intent Clarification Template (required content):
 
 ```
 I can do one of three things for [attendee name or "this attendee"]:
@@ -47,11 +49,13 @@ I can do one of three things for [attendee name or "this attendee"]:
 Which one do you want?
 ```
 
-Use the attendee's name if the prompt gives one; otherwise use "this attendee". If the reply to this template picks none of the three options (for example "yes") → output exactly: `Reply 1, 2, or 3 to choose what to do.` DO NOT call any tool.
+Use the attendee's name if the prompt gives one; otherwise use "this attendee". If the reply to this template picks none of the three options (for example "yes") → output: `Reply 1, 2, or 3 to choose what to do.` DO NOT call any tool.
+
+When the user picks an option, keep every detail from the original prompt (event name, attendee name, field and value) and continue with that pattern. DO NOT ask again for anything the original prompt gave.
 
 ## Pattern 1: Lookup (READ-ONLY)
 
-**Step P1-1.** Extract the attendee filter from the prompt: any combination of `company`, `name`, `email`, `title`, `checkedIn`, `confirmationNumber`. When the prompt names 2 or more companies, extract each one exactly as written as a separate `company` value; SKILL.md Step 2's company rule handles the calls. If NONE of `company`, `name`, `email`, `title`, `confirmationNumber` can be extracted (the user asked for everyone in the event) → STOP. DO NOT call `find_attendees`. Output exactly: `This skill looks up specific attendees. Give me a name, email, or company to search for in [event]. For a full roster or registrant counts, use a reporting skill.`
+**Step P1-1.** Extract the attendee filter from the prompt: any combination of `company`, `name`, `email`, `title`, `checkedIn`, `confirmationNumber`. When the prompt names 2 or more companies, extract each one exactly as written as a separate `company` value; SKILL.md Step 2's company rule handles the calls. If NONE of `company`, `name`, `email`, `title`, `confirmationNumber` can be extracted (the user asked for everyone in the event) → STOP. DO NOT call `find_attendees`. Output: `This skill looks up specific attendees. Give me a name, email, or company to search for in [event]. For a full roster or registrant counts, use a reporting skill.`
 
 Set `checkedIn` with this table. Use the first row that matches. DO NOT ask the user to clarify when a row matches; apply the mapping.
 
@@ -79,7 +83,7 @@ Decide both needs first, then make at most ONE `attendee_details` call for this 
 | Check-in column | No `checkedIn` filter was applied in Step 2 |
 
 - Neither need applies → skip this step.
-- Enrichment applies AND Step 2 returned more than the detail limit → STOP. DO NOT make the call. Output exactly: `I found [N] attendees matching [filter]. Showing full details for groups over [detail limit] is not supported — narrow your search by name or email and I will show the full record.`
+- Enrichment applies AND Step 2 returned more than the detail limit → STOP. DO NOT make the call. Output: `I found [N] attendees matching [filter]. Showing full details for groups over [detail limit] is not supported — narrow your search by name or email and I will show the full record.`
 - Only the check-in column applies AND Step 2 returned more than the detail limit → DO NOT make the call. Add this line to `notes`: `Checked-in status not shown for result sets over [detail limit]. Say "participants" or "no-shows" to filter by check-in.`
 - Otherwise → call `attendee_details` with `attendees = [<every attendee ID from Step 3>]` and merge the result into the record set.
 
@@ -101,6 +105,7 @@ When Intent detection picks Pattern 2, 3 or 4 → read `references/writes.md` no
 
 ## Checklist (direct mode)
 
+- ☐ The Out of scope table was checked before intent detection, and a decline made no tool call.
 - ☐ Pattern 1: an attendee filter was extracted, the Step P1-1 check-in wording table was applied, the Upcoming event guard was applied, no write tool was called, and `templates/lookup-result.md` was used.
 - ☐ Pattern 1: `attendee_details` was called at most once per result set, only in Step P1-3, only within the detail limit.
 - ☐ Pattern 1: the `Checked in` column is populated or the over-limit note was emitted, and near matches appear only in the near-match table.

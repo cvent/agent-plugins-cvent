@@ -5,7 +5,7 @@ description: "Looks up specific Cvent attendees in one event, and edits their co
 
 # Event & Attendee Management
 
-Version 3.3.0 · Owner: Matt Jenkins
+Version 3.4.0
 
 This skill resolves a Cvent event and the attendees in it, then either returns them (lookup or library use) or changes them (contact edit, registration edit, session add or remove, invite or register) behind a preview-and-confirm gate. It is part of the Cvent IQ Skill library.
 
@@ -243,7 +243,7 @@ Parameter: `attendees = [<the attendee ID from Step 3>]`
 - DO NOT send `userIntent` in any payload. The platform adds it.
 - DO NOT call `find_attendees` without a `company` filter to filter companies yourself, and DO NOT merge near-match attendees into the main result set.
 - DO NOT fetch past the page limit in one batch without applying the page-limit rule.
-- DO NOT send fields the user did not confirm changing, or write a forbidden field. Set `emailConfirmation` only from the user's answer to the cancellation-email question.
+- DO NOT send fields the user did not confirm changing, or write a forbidden field. NEVER send `emailConfirmation: true` on a cancel, and never offer to send a cancellation email; Cvent does not send one through this tool.
 - DO NOT report an accepted session write or a `PROCESSING` registration write as done. Cvent finishes both in the background, so the change may not exist yet.
 - DO NOT make more than three event searches (S1, S2, S3), or more than one broader session search after a zero-result session title search.
 - DO NOT add sections, commentary, or advice beyond the templates and the lines a step tells you to output. Templates and fixed lines set the required content; the wording may vary (How the files fit, Output wording).

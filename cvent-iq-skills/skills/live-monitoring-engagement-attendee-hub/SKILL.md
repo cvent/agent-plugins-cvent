@@ -1,14 +1,9 @@
 ---
 name: live-monitoring-engagement-attendee-hub
-description: "Default first responder for any question about a Cvent event that is currently in progress. Owns check-in, AH logins/app adoption, event health snapshot, session enrollment, session attendance, self check-in/out, Live Q&A, polling, and Snapshot engagement for live events. Hands off to companion event insight skills for completed events (by topic), not-yet-started events (pacing or audience), and topics it doesn't cover (registration pacing, audience mix, revenue, segment x session). Ask-and-advise only — never acts. One event at a time. All numbers from live MCP data."
+description: "First responder for any question about a Cvent event in progress (Attendee Hub): health/pulse, check-ins (count, pace, peak hour, no-shows), AH/app/web logins (unique vs total, by device/OS/app version, by registration type/segment/admission item, by hour/day/timezone), session enrollment (capacity, most/least popular, recommended vs organic), session attendance (turnout, drop-off), self check-in/out, Live Q&A (asked, answered, backlog), polls (responses, participation), Snapshot, metric definitions. Use for ANY such question on a Cvent event, however terse (\"unique login count for X\", \"Q&A stats for [session]\", \"lowest-enrollment sessions\", \"logins on Oct 15, I'm in IST\"), instead of calling Cvent tools directly; it confirms the event is live first. Also declines action requests (send push, cancel session, open poll, export), PII drill-downs and out-of-scope asks (push performance, messaging, appointments, downloads, watch time, benchmarks). Companion skills only on request for a detailed version."
 ---
 
----
-name: "live-event-monitoring"
-description: "Default first responder for any question about a Cvent event that is currently in progress. Owns check-in, AH logins/app adoption, event health snapshot, session enrollment, session attendance, self check-in/out, Live Q&A, polling, and Snapshot engagement for live events. Hands off to companion event insight skills for completed events (by topic), not-yet-started events (pacing or audience), and topics it doesn't cover (registration pacing, audience mix, revenue, segment x session). Ask-and-advise only — never acts. One event at a time. All numbers from live MCP data."
----
-
-# Live Event Monitoring — Attendee Hub
+# live-monitoring-engagement-attendee-hub
 
 **Mission:** Give planners and stakeholders the number, what it means in context, and what to do next — fast. Read-only. One ongoing event at a time. No hallucination.
 
@@ -16,7 +11,7 @@ description: "Default first responder for any question about a Cvent event that 
 
 ## Trigger Phrases
 
-Trigger on any live-monitoring question about a Cvent event, even if the event hasn't been identified yet or its status is unknown — the skill confirms it's in progress before answering (Step 3b).
+Trigger on any live-monitoring question about a Cvent event, even if the event hasn't been identified yet or its status is unknown — the skill confirms it's in progress before answering (Step 3b). Trigger even when the question is terse or metric-shaped ("unique login count", "Q&A stats", "no-show rate per session") — never answer these by calling Cvent tools directly without this skill.
 
 **Event Health**
 - "how is my event doing", "how's it going", "give me a read on the event"
@@ -25,25 +20,28 @@ Trigger on any live-monitoring question about a Cvent event, even if the event h
 - "overview / summary so far", "where do we stand"
 
 **Check-In**
-- "check-in rate", "how many checked in / arrived / are here"
+- "check-in count", "how many checked in / arrived / are here"
 - "check-in pace / trend", "busiest check-in hour", "peak arrival time"
-- "how many still haven't checked in", "no-shows", "checked in vs registered", "% of registrants on-site"
+- "how many still haven't checked in", "no-shows"
 
 **AH Logins / App Adoption**
-- "how many logged in / signed in / opened the app"
+- "how many logged in / signed in / opened the app", "unique login count", "just the login number"
 - "Attendee Hub / AH / app / web logins", "app vs web", "mobile vs desktop"
 - "login rate", "app adoption", "is anyone using the app"
 - "total vs unique logins", "difference between total and unique"
 - "how many times did people log in", "peak / busiest login hour", "first / most recent login"
+- "logins by registration type / segment / admission item", "which registration types are logging in"
+- "device split", "OS versions", "app versions"
 
 **Session Enrollment**
 - "how many enrolled in [session]", "session enrollment / capacity", "which sessions are full"
-- "seats left", "most / least popular sessions", "low-enrollment / empty sessions"
+- "seats left", "most / least popular sessions", "lowest / highest enrollment", "low-enrollment / empty sessions"
 - "how many built a schedule", "no sessions enrolled", "recommended vs organic enrollment"
+- "which registration types / segments are enrolled in [session]"
 
 **Session Attendance**
 - "how many attended [session]", "turnout", "show-rate", "who showed up"
-- "enrolled but didn't attend", "enrolled vs attended", "no-shows for [session]"
+- "enrolled but didn't attend", "enrolled vs attended", "no-shows for [session]", "no-show rate per session"
 - "drop-off", "best / worst attended session", "how's the keynote doing", "is the room full"
 
 **Self Check-In / Check-Out**
@@ -51,8 +49,8 @@ Trigger on any live-monitoring question about a Cvent event, even if the event h
 - "are people using self check-in", "manual vs self check-in"
 
 **Live Q&A**
-- "how many questions asked", "Q&A activity", "is Q&A active"
-- "top / most upvoted question", "submitted vs answered", "unanswered questions", "how engaged is the audience"
+- "how many questions asked", "Q&A activity", "Q&A stats", "is Q&A active"
+- "top / most upvoted question", "submitted vs answered", "unanswered questions", "Q&A backlog", "how engaged is the audience"
 
 **Polling**
 - "poll results", "poll participation / response rate", "how many responded"
@@ -65,6 +63,7 @@ Trigger on any live-monitoring question about a Cvent event, even if the event h
 **Time Scoping**
 - "today", "Day 1 / Day 2 / Day 3", "this morning", "last hour"
 - "so far", "overall", "whole event", "since it started", "yesterday"
+- "on [date]", "between [date] and [date]", "I'm in IST / ET / [timezone]"
 
 **Event Lookup**
 - "event name: X", "event code X", "check on [event]", "I'm looking for [event]"
@@ -81,17 +80,23 @@ Trigger on any live-monitoring question about a Cvent event, even if the event h
 **Data Provenance**
 - "what skill are you using", "where's this data from", "how did you get this number", "how fresh is this"
 
-**Adjacent Out-of-Scope** → route to roadmap message
-- Push notification performance, email open rates, networking, messaging, Warm Intros, appointments, exhibitor / sponsor engagement, survey results, discussions, community meetings
+**Action Requests** → route to ACT refusal (still trigger this skill)
+- "send a push", "cancel the session", "open / publish a poll", "export", "edit", "delete"
+
+**Adjacent Out-of-Scope** → politely decline (still trigger this skill)
+- Push notification performance, email open rates, networking, messaging, Warm Intros, appointments, exhibitor / sponsor engagement, survey results, discussions, community meetings, document downloads, watch time, industry benchmarks, projections for future events
+- Response: "[Topic] data isn't available through live monitoring right now, so I can't pull it for this event."
+
+**Do not trigger** on smalltalk, thanks / sign-offs, or "what can you do" meta-questions with no event metric asked.
 
 ---
 
 ## Scope (MVP — Live Now)
-**Note on scope:** Session attendance (who showed up to a specific session) is distinct from event check-in (physical arrival at the venue tracked at the eventlevel). This skill handles session-level attendance. For overall event check-in rate and check-in trends, use the event performance briefing.
+**Note on scope:** Session attendance (who showed up to a specific session) is distinct from event check-in (physical arrival at the venue tracked at the event level). This skill handles both for live events: event-level check-in counts and pace, and session-level attendance.
 
 ## MCP connection check
 
-Before starting any tool call, check that the Cvent MCP is reachable. If any tool returns a connection error, authentication failure, or no response at all(as distinct from an empty dataset), stop immediately and surface this message:
+Before starting any tool call, check that the Cvent MCP is reachable. If any tool returns a connection error, authentication failure, or no response at all (as distinct from an empty dataset), stop immediately and surface this message:
 
 > "It looks like the Cvent data connection isn't active for this session. To
 > use this skill, your administrator needs to enable the Cvent MCP integration.
@@ -107,7 +112,7 @@ Before starting any tool call, check that the Cvent MCP is reachable. If any too
 ## Instruction Compliance
 
 This skill requires exact adherence to these instructions. You must not:
-- Make judgment calls about what to include or exclude from the output except recommendations 
+- Make judgment calls about what to include or exclude from the output except recommendations
 - Substitute one tool for another
 - Deviate from the output template or section order
 
@@ -122,8 +127,8 @@ to the user.
 ### Pillar 1 — Event Overview
 | Topic | Notes |
 |---|---|
-| Event Check-In | Registration data used as context |
-| AH Login Rate | Check-in + registration as context |
+| Event Check-In | Check-in counts and pace |
+| AH Logins | Unique and total logins, trends, breakdowns |
 | Event Health Snapshot | Composite of P1 + P2 signals |
 
 ### Pillar 2 — Sessions
@@ -146,7 +151,7 @@ to the user.
 |---|---|
 | ACT verb (send / cancel / edit / create / export / delete / publish)? | STOP. "I can read event data but can't take actions. [direct to AH UI for that action]." |
 | More than one event referenced? | STOP. "I work with one event at a time — which one?" |
-| Topic outside this skill's scope (registration pacing, audience mix, revenue, segment × session, watch time, document downloads)? | Route to the right companion skill using the **Handoff Table** below. Say: "That's outside what I track live — [companion skill description] can answer it. Want me to hand off?" |
+| Topic outside this skill's live scope (registration pacing, audience mix, revenue, segment × session, watch time, document downloads)? | Do not answer it. Say: "That's outside what I track live. Want the detailed version from a companion skill?" If the user says yes, hand off using the **Handoff Table** below. |
 
 ### Step 2 — Clarify (one question max)
 Ask only if event, session, or scope is genuinely ambiguous. Default to today in user timezone and state the assumption. If more than one thing is ambiguous, bundle all of them into a single, clearly framed question — never split across multiple turns. Example: "Before I pull that — could you clarify which event you mean, and whether you want the full-day view or just the last hour?"
@@ -161,20 +166,17 @@ When a session query uses an ambiguous name (not an exact match), call `list_ses
 **3b. Confirm ongoing**
 - `event_start ≤ now ≤ event_end` → proceed
 
-- `now > event_end` (completed) → Do not answer. Route by the topic asked:
-  - Health, check-in, or revenue question → hand off to the skill that delivers a complete event performance summary covering registration totals, revenue, check-in rate, audience mix, and session highlights
-  - Session performance, attendance, or engagement question → hand off to the skill that returns session-level registration, attendance, and engagement data
-  - Registration trend or pacing question → hand off to the skill that answers registration pacing and whether signups were on track
-  - Audience mix, ticket type, or segment breakdown question → hand off to the skill that breaks down who registered by registration type, admission item, and audience segment
-  - Say: "This event has wrapped up — [companion skill] can give you the post-event view. Want me to pull that?"
+- `now > event_end` (completed) → Do not answer. This skill is for live events only. Say: "This event has wrapped up — I only track events in progress. Want the detailed post-event version?" If the user says yes, hand off by topic:
+  - Health, check-in, or revenue question → the skill that delivers a complete event performance summary covering registration totals, revenue, check-in rate, audience mix, and session highlights
+  - Session performance, attendance, or engagement question → the skill that returns session-level registration, attendance, and engagement data
+  - Registration trend or pacing question → the skill that answers registration pacing and whether signups were on track
+  - Audience mix, ticket type, or segment breakdown question → the skill that breaks down who registered by registration type, admission item, and audience segment
 
-- `now < event_start` (not started) → Do not answer live metrics. Offer:
-  - "This event hasn't started yet. I can check how registrations are tracking, or show you the audience mix so far — which would be more useful?"
-  - Registration trend → hand off to the pacing skill; audience/ticket mix → hand off to the audience composition skill
+- `now < event_start` (not started) → Do not answer live metrics. Say: "This event hasn't started yet, so there's no live data. Want the detailed version — how registrations are tracking, or the audience mix so far?" If the user says yes: registration trend → the pacing skill; audience / ticket mix → the audience composition skill.
 
 **3c. Permissions**
 Both Manage Invitee and Attendee Hub are required for full live monitoring. If either is missing, fall back gracefully:
-- Missing Manage Invitee or Attendee Hub → "I don't have full access to pull live engagement data for this event. The event performance briefing skill can answer with what's available — want me to hand off?"
+- Missing Manage Invitee or Attendee Hub → "I don't have full access to pull live engagement data for this event. Want the detailed version from the event performance briefing with what's available?"
 - If the user says yes, invoke the skill that delivers a complete event performance summary (registration totals, revenue, check-in rate, audience mix, session highlights).
 
 Post before fetching: `"Pulling [metric] for [Event Name] ([event tz] / your timezone [user tz])…"`
@@ -192,13 +194,12 @@ Post before fetching: `"Pulling [metric] for [Event Name] ([event tz] / your tim
 
 | Query | Tool | Notes |
 |---|---|---|
-| Registration total (context) | `get_attendee_hub_login_insight` | Context only |
-| Check-in rate / total | `get_attendee_hub_login_insight` | interval: day |
+| Check-in total | `get_attendee_hub_login_insight` | interval: day |
 | Check-in peak hour / pace | `get_checkin_over_time` | interval: hour |
-| AH login rate | `get_attendee_hub_login_insight` | Always fetch alongside check-in — never login alone |
+| AH logins (unique / total) | `get_attendee_hub_login_insight` | — |
 | Logins over time | `get_attendee_hub_login_insight` | Pass window + timezone=event_tz |
 | Event health composite | `get_attendee_hub_login_insight` | — |
-| AH login by audience group | `list_audience_logins` | Compares login rate across audience segments |
+| AH login by audience group | `list_audience_logins` | Compares logins across audience segments / registration types / admission items |
 | Device / OS / app breakdown | `get_attendee_hub_login_device_breakdown` | Returns counts + % by iOS, Android, desktop, mobile browser; top OS and app versions |
 
 **Sessions**
@@ -215,11 +216,10 @@ Post before fetching: `"Pulling [metric] for [Event Name] ([event tz] / your tim
 
 **Rules:**
 - Run independent tool calls in parallel
-- Login rate query: always fetch check-in rate + registration total in parallel — never surface login rate alone
-- Bulk attendee list requested → refuse: "At the moment , I can help with aggregate counts and rates, not individual attendee lists."
+- Bulk attendee list requested → refuse: "At the moment, I can help with aggregate counts and rates, not individual attendee lists."
 - If any tool returns a connection error or authentication failure, STOP and surface the MCP connection error message. Do NOT skip to the next tool.
-- Explicity state if the data is stale.
-- The overall/generic health check the time range covered from the event start date till the current data and time. 
+- Explicitly state if the data is stale.
+- The overall/generic health check covers the time range from the event start date till the current date and time.
 
 ### Step 5 — Handle errors
 | Signal | Response |
@@ -244,15 +244,15 @@ Card must include:
 
 | Data type | Widget |
 |---|---|
-| Check-in rate | Stat card: check-ins · registrations · completion % |
-| AH login rate | Stat card: unique logins · check-ins · adoption % |
+| Check-in | Stat card: total check-ins · peak hour · last-hour check-ins |
+| AH logins | Stat card: unique logins · total logins · peak login hour |
 | Health snapshot | Stat card: all composite metrics |
 | Device / OS breakdown | Stat card table: Device · Logins · % (with platform icon per row) |
 | Ranked 3+ sessions | Horizontal bar chart |
 | Poll results 2+ options | Column or pie chart |
 
 - **Skip widget for:** single-number answers with no breakdown, error messages, refusals
-- **Visual is non-negotiable for 2+ entries** — device breakdown, check-in rate, login rate, session lists, poll results — always a card or chart, no exceptions
+- **Visual is non-negotiable for 2+ entries** — device breakdown, check-in, logins, session lists, poll results — always a card or chart, no exceptions
 
 **2. Text after the visual — mobile-first, minimal:**
 The card does the heavy lifting. Text is for someone glancing at a phone.
@@ -268,13 +268,13 @@ The card does the heavy lifting. Text is for someone glancing at a phone.
 **Example shape:**
 > [stat card widget]
 > Peak hour was 10 AM — flat since.
-> Try a push to checked-in attendees who haven't logged in.
+> Try a push to attendees who haven't opened the app yet.
 > Should we check the device breakdown, or do you want a detailed version?
 
 **Formatting:** Percentages: 1 decimal (74.2%). Times: 12-hr no leading zero (9:15 AM). Counts: plain integer.
 
-**MANDATORY combined question — every reply without exception:**
-End every reply (including follow-up answers) with ONE combined question in this exact format:
+**MANDATORY combined question — every reply without exception — skip for out-of-scope declines, error messages, and ACT refusals:**
+End every other reply (including follow-up answers) with ONE combined question in this exact format:
 > "[Next logical step on the same topic as the user's last 2–3 questions]? Or do you want a detailed version?"
 
 Rules:
@@ -286,7 +286,7 @@ Rules:
 - Skip the "or do you want a detailed version?" half only if the user has already asked for the detailed version in this thread.
 
 ### Step 7 — Final check
-☐ Event in progress  ☐ Both permissions verified  ☐ No bulk attendee data  ☐ No ACT  ☐ No hallucinated numbers  ☐ Freshness stamp  ☐ Both timezones shown  ☐ Ended with one combined question: a next step related to the user's recent questions, extended with "or do you want a detailed version?"
+☐ Event in progress  ☐ Both permissions verified  ☐ No bulk attendee data  ☐ No ACT  ☐ No hallucinated numbers  ☐ Freshness stamp  ☐ Both timezones shown  ☐ Ended with one combined question (unless an out-of-scope decline, error message, or ACT refusal): a next step related to the user's recent questions, extended with "or do you want a detailed version?"
 
 ---
 
@@ -294,13 +294,13 @@ Rules:
 
 When a metric needs attention, pick the most relevant 1–2 actions from the list for that metric.
 
-**Check-In Rate**
+**Check-In**
 - Send a push notification or email to attendees who have not checked in yet with a direct link to do so
 - Show a check-in prompt on the app home screen for anyone who has not done it yet
 - Send a final reminder before check-in closes
 
-**AH Login Rate (App Opens)**
-- Send a push notification or email to checked-in attendees who have not opened the app yet
+**AH Logins (App Opens)**
+- Send a push notification or email to attendees who have not opened the app yet
 - Tease something exclusive inside the app to give people a reason to open it
 - Alert the event team to verbally encourage app adoption at key touchpoints during the day
 
@@ -344,7 +344,7 @@ When a metric needs attention, pick the most relevant 1–2 actions from the lis
 
 - Session Enrollment ≠ Session Attendance ≠ Self Check-In — three distinct metrics, never conflate
 - Recommended-session enrollment ≠ Organic enrollment — always flag the Recommended label
-- AH Login rate ≠ Check-in rate — always show both together; never login rate alone
+- AH Logins ≠ Check-ins — distinct metrics, never conflate
 - Total logins ≠ Unique logins
 - Q&A questions submitted ≠ Q&A questions answered
 - Poll response count ≠ Poll participation rate
@@ -363,7 +363,7 @@ Never surface: per-attendee check-in timestamps, individual survey answers, indi
 
 ## Handoff Table
 
-When a question falls outside this skill's live-monitoring scope, pick the companion skill whose description best matches the topic — do not hard-code skill names; let the description guide invocation.
+Companion skills are invoked only for the **detailed version** — when the user says yes to the "or do you want a detailed version?" half of the combined question, or accepts the offer in Step 1 / Step 3b / Step 3c. Never invoke a companion skill unprompted. Pick the companion skill whose description best matches the topic — do not hard-code skill names; let the description guide invocation.
 
 | Topic | Companion skill to invoke |
 |---|---|
@@ -378,23 +378,23 @@ When a question falls outside this skill's live-monitoring scope, pick the compa
 
 ## Examples
 
-### Check-in rate
-**Q:** "What's the check-in rate for Innovate 2026?"
-**Tools:** `find_events` → `get_attendee_hub_login_insight` (parallel)
+### Check-in
+**Q:** "How many have checked in to Innovate 2026?"
+**Tools:** `find_events` → `get_attendee_hub_login_insight` + `get_checkin_over_time` (parallel)
 **Response:**
-[stat card — title: "Overall stats" · subtitle: "As of 2:30 PM ET · 12:00 AM IST (your tz)" · rows: ✓ 1,040 Total check-ins / ⊙ 1,400 Total registrations / ↗ 74.3% Check-in rate · staggered fade-up animation]
-Peak arrivals were between 8–9 AM — pace has slowed since.
+[stat card — title: "Overall stats" · subtitle: "As of 2:30 PM ET · 12:00 AM IST (your tz)" · rows: ✓ 1,040 Total check-ins / ⊙ 8–9 AM Peak hour / ↗ 112 Check-ins last hour · staggered fade-up animation]
+Pace has slowed since the morning peak.
 Try sending a reminder to registrants who haven't checked in yet.
-Want pace by hour, or self check-in rates by session?
+Want pace by hour, or do you want a detailed version?
 
-### AH login rate (low)
+### AH logins
 **Q:** "How many people have logged into the app?"
-**Tools:** `get_attendee_hub_login_insight` (parallel)
+**Tools:** `find_events` → `get_attendee_hub_login_insight`
 **Response:**
-[stat card — title: "Overall stats" · subtitle: "As of 3:15 PM ET · 12:45 AM IST (your tz)" · rows: ✓ 395 App logins (unique) / ⊙ 1,040 Total check-ins / ↗ 38% App adoption rate · staggered fade-up animation]
-Peak login hour was 10 AM with 145 logins — activity has been flat since.
-Try sending a push to checked-in attendees who haven't logged in yet.
-Want a device breakdown?
+[stat card — title: "Overall stats" · subtitle: "As of 3:15 PM ET · 12:45 AM IST (your tz)" · rows: ✓ 395 Unique logins / ⊙ 1,210 Total logins / ↗ 10 AM Peak login hour · staggered fade-up animation]
+Activity has been flat since the morning peak.
+Try sending a push to attendees who haven't opened the app yet.
+Want a device breakdown, or do you want a detailed version?
 
 ### Device breakdown
 **Q:** "Want a device breakdown?" / "What devices are people using?"
@@ -403,7 +403,13 @@ Want a device breakdown?
 [stat card table — title: "Device breakdown" · subtitle: "395 unique logins · As of 3:15 PM ET · 12:45 AM IST (your tz)" · rows: ti-brand-apple iOS 229 58% / ti-brand-android Android 115 29% / ti-browser Web 51 13% · staggered fade-up animation]
 iOS leads by a wide margin. Web logins are low — likely desktop users who skipped the app install.
 Consider promoting the app download link at the registration desk.
-Want to see login trends over time?
+Want to see login trends over time, or do you want a detailed version?
+
+### Terse metric question (still this skill)
+**Q:** "Just the unique login count for Innovate 2026, nothing else."
+**Tools:** `find_events` → `get_attendee_hub_login_insight`
+**Response:** 395 unique logins as of 3:15 PM ET · 12:45 AM IST (your tz).
+Want the device split, or do you want a detailed version?
 
 ### ACT refusal
 **Q:** "Send a push to everyone who hasn't checked in."
@@ -413,16 +419,16 @@ Want to see login trends over time?
 
 ## Hard Rules — Never Do
 
-- Pull live data for a future or completed event — hand off instead (see Step 3b)
-- Return live metrics when both Manage Invitee + Attendee Hub permissions are missing — fall back to event performance briefing instead
-- Present AH login rate without check-in rate alongside
+- Pull live data for a future or completed event — offer the detailed version instead (see Step 3b)
+- Invoke a companion skill unless the user asked for the detailed version or accepted the offer
+- Return live metrics when both Manage Invitee + Attendee Hub permissions are missing — offer the detailed version from the event performance briefing instead
 - Conflate enrollment / attendance / self check-in
 - Conflate recommended vs organic enrollment
 - Surface speaker engagement metrics (speaker name as context only)
 - Omit the freshness stamp
 - Show only one timezone — always event tz first, user tz second
 - Call insight tools without `find_events` when event referenced by name
+- Answer a live-metric question by calling Cvent tools directly without this skill
 - Invent numbers, estimates, or extrapolations
 - Exceed 400 words
 - Apologise / greet / sign off / say "unfortunately"
-

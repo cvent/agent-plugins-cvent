@@ -14,6 +14,9 @@ Getting a trustworthy ID is the whole job here.
 2. **A Cvent venue profile link** pasted by the planner. The UUID after `venue-` at the end of the
    path is the supplier ID. Read it from the link; do not ask the planner to extract it.
 3. **An ID passed by an orchestrating agent** as structured context.
+4. **The cart: Add to cart clicks on venue cards.** See The cart below. Each venue in it is
+   resolved against the search results that returned it, by ID where the read gives one, by name
+   otherwise.
 
 A venue named with none of these ("add the Marriott Marquis", "I want to host at the Hilton
 Garden Inn") is looked up, never guessed:
@@ -36,6 +39,12 @@ Garden Inn") is looked up, never guessed:
 A chain with no specific property ("a Marriott in Chicago") is a shortlist, not a lookup. Do not
 search the web, do not reuse an ID from another conversation, do not create a placeholder.
 
+**An email address or a venue outside Cvent** ("send it to events@hiltonabc.com", "my local
+banquet hall") cannot receive an RFP from here: RFPs go only to venues in the Cvent Supplier
+Network, by ID. Say so in one sentence, then offer the lookup when a property name is given or
+implied ("I can look up the Hilton ABC in Boston in Cvent."), or adding the venue in Cvent when
+it is not listed. Never attach, send or store the address, and never send outside Cvent.
+
 ## Which tool
 
 | State | Tool |
@@ -56,8 +65,53 @@ could not be attached. Then show the full current venue list by name, not just t
 removal by position ("drop number 2") counts positions in the current venue list, not in the
 search shortlist.
 
+## The cart
+
+A click on Add to cart posts nothing in the chat and gives no turn, so the planner gets no
+acknowledgment until they send a message, and the transcript never shows the click. The cards keep
+the picks as widget context, read with `read_widget_context` (when not loaded, search your tools
+for "widget context").
+
+- **When to read.** On every turn after a venue turn, before replying: a pick, "attach", "done",
+  "send" or "go ahead" right after cards, or any message about venues. Never on a yes to the send
+  confirmation: that yes approves the list it showed, so the send goes ahead with no read. One read, before any supplier call, including
+  when the planner also types names ("attach and add the Hilton"): the typed names add to the
+  read, never replace it, and both go in one supplier call.
+- **Finding the tool.** When `read_widget_context` is not loaded, search your tools for "widget
+  context" before anything else. Only when that search finds nothing is there no read tool.
+- **What counts as a pick.** Venues in this turn's read, and venues the planner typed. A name you
+  used as an example in a close line ("for example "add the Fairmont"") is never a pick.
+- **What to do with it.** Venues in the read that are not on the draft or RFP are attached with the
+  supplier tool for the state, then reported from `suppliersAdded` with the full venue list. A venue
+  in the previous read and missing from this one was removed on its card: remove it if it is
+  attached and unsent. The reply after the read is the planner's acknowledgment of their clicks.
+- **No read tool.** When the planner's message refers to venues the transcript does not show
+  ("I've added two hotels", "attach", "send them"), attach any venues they typed, then ask once:
+  "Which venues did you add? Tell me by name, for example "add the Fairmont and the
+  Driskill"." Do not explain why you are asking (no "I can't see the clicks"). Never treat such a
+  message as an empty cart, never call a supplier tool with an empty
+  list, and never send.
+- **Before a send.** The send confirmation is built from a read in that turn, so it lists every
+  click. Venues clicked after it are not part of the yes; they wait for the next "attach".
+
 ## Venue search
 
-When the venue search skill hands a selection back, the IDs enter through source 1 above. If the
+When the venue search skill hands a selection back, the IDs enter through source 1 above.
+
+**Venue first handoff.** When the planner picked venues before any draft existed ("Done" after
+clicking, or names typed), the handoff carries the venues and the brief. In one turn: create the
+draft from the brief, attach every venue with `mcp__Cvent__update_draft_rfp_suppliers`, and reply with the full
+table, the Venues row listing them from `suppliersAdded`. A fit note the venue skill passes (a
+venue outside the brief's destination) is one plain line under the table, for example "Courtyard
+by Riverside is in Jersey City, NJ, not New York City." Missing dates, rooms or other mandatory
+values become open items as usual; with none open, the send confirmation follows the table. No
+venue turn is offered, since the venues are chosen; "add more" runs one with attached venues
+excluded.
+
+**Removal handoff.** When the venue skill hands over a removal ("drop the Hilton", a card clicked
+out) of a venue already on the draft, remove it with `mcp__Cvent__update_draft_rfp_suppliers` and reply with
+the venue list from `suppliersRemoved` and the venues left. Removing the last venue leaves the
+draft with none, and the next step returns to choosing venues. After `mcp__Cvent__create_rfp`, send-rfp handles
+the removal: only venues not yet sent can be removed. If the
 venue search is not available in the session, say so and offer profile links; never substitute a
 web search. Each skill's own file says when it runs the search.

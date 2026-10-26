@@ -54,7 +54,7 @@ A user who says "prefix" or "honorific" means `salutation`. A request to change 
 
 Forbidden fields (NEVER write, even if asked): `dateOfBirth`, `socialSecurityNumber`, `nationalIdentificationNumber`, `passport`, `passportNumber`, `npi`, `compliance`, `optOut`, `deleted`, `purged`, `gender`, `sourceId`. If the user asks to change one of these → STOP before any tool call in this step or later. Output: `This skill cannot change [field]. That field must be updated in Cvent directly.`
 
-`emailConfirmation` is never a field the user edits. It is set only from the user's answer to the cancellation-email question (Step P2-4).
+`emailConfirmation` is never a field the user edits. On a cancel it is always `false`: Cvent does not send a cancellation email through this tool, and `true` on a change to `Cancelled` is rejected with `VALIDATION_FAILED`. On every other status change, leave it out. If the user asks for a cancellation email, say it has to be sent from Cvent directly.
 
 Registration type rule: `registrationType` requires the type's ID. Use an ID the user gave, or the ID in the Step P2-4 `attendee_details` response when the requested type is the attendee's current type. This skill has no tool that lists an event's registration types. If no ID is available → STOP. Output: `I could not find the ID for registration type "[name]" in this event. Provide the registration type ID or update it in Cvent directly.` DO NOT guess an ID.
 
@@ -100,15 +100,15 @@ Add these lines directly above the `Reply "yes"` line, in this order, when they 
 | New `status` is `Cancelled` | `Cancelling may refund the attendee or charge a cancellation fee.` |
 | New `status` is `Accepted` | `Accepting this registration may charge the attendee.` |
 | `registrationType` changes | `Changing the registration type may change what the attendee pays.` |
-| New `status` is `Cancelled` | `Should Cvent send [first last] the cancellation email? Reply "yes, send email" or "yes, no email".` |
+| New `status` is `Cancelled` | `Cvent will not send [first last] a cancellation email from here. To notify them, send it from Cvent after the change.` |
 
-For a cancel, the cancellation-email line replaces the `Reply "yes"` line. Output it as the last line, in place of the `Reply "yes"` line, followed by `Nothing has been changed yet.`
+A cancel keeps the standard `Reply "yes"` line; there is no cancellation-email question.
 
 **Step P2-5 — Confirmation gate (REQUIRED).** Write ONLY on an unambiguous affirmative reply to the preview shown in the immediately preceding turn. A pre-approval in the original request ("just do it", "no need to check with me") never counts. Evaluate the user's next reply with these rules in order:
 
 1. If the reply changes any value or adds a field → return to Step P2-2. The previous preview is void.
 2. If the reply is not a reply to the preview shown in the immediately preceding turn (the user asked something else, or the preview is from an earlier exchange) → re-output the preview. DO NOT write.
-3. Cancel preview: "yes, send email" → proceed with `emailConfirmation = true`. "yes, no email" → proceed with `emailConfirmation = false`. Any other affirmative ("yes", "ok", "go ahead") → output: `Should Cvent send [first last] the cancellation email? Reply "yes, send email" or "yes, no email".` Then re-evaluate the next reply with these same rules.
+3. Cancel preview: a reply that asks for the cancellation email to be sent ("yes, send the email", "yes and email her") is not an affirmative. DO NOT write. Output: `Cvent can't send the cancellation email from here. Reply "yes" to cancel the registration without an email, and send the notice from Cvent afterwards, or "no" to leave it.` Then re-evaluate the next reply with these same rules.
 4. If N = 1 and the reply is any affirmative ("yes", "ok", "sure", "sounds good", "go ahead", "confirm", "apply", "do it") → proceed to Step P2-6.
 5. If N is 2 or more and the reply is one of "yes", "confirm", "apply", "apply all", or "go ahead" → proceed to Step P2-6.
 6. If N is 2 or more and the reply is a softer affirmative ("ok", "sure", "sounds good", "looks fine") → output: `To confirm, apply all [N] changes listed above? Reply "yes" to apply all, or name the fields to apply.` Then re-evaluate the next reply with these same rules.
@@ -120,7 +120,7 @@ NEVER treat a confirmation given before the current Step P2-4 fetch as valid. NE
 **Step P2-6: Write.** Read `references/mcp-tool-map.md` now if it has not been read in this conversation. Then make the call for this preview. Payloads contain ONLY the fields confirmed in Step P2-5. NEVER send unchanged fields, a full record or `userIntent`.
 
 - Contact edit: `update_contact` with `{ contact: { id: <contact.id> }, standardFields?: { <confirmed fields> }, customFields?: [ { id, value: [..] } ] }`.
-- Registration edit: `update_attendee_registration` with `{ attendee: { id: <attendee ID> }, event: { id: <event ID> }, registration: { <confirmed fields> } }`. For a cancel, `registration` holds `status`, `admissionItem: { id }` and `emailConfirmation` from Step P2-5.
+- Registration edit: `update_attendee_registration` with `{ attendee: { id: <attendee ID> }, event: { id: <event ID> }, registration: { <confirmed fields> } }`. For a cancel, `registration` holds exactly `status: "Cancelled"`, `admissionItem: { id }` and `emailConfirmation: false`; any other field on a cancel is rejected with `VALIDATION_FAILED`.
 
 Error handling:
 
@@ -273,7 +273,7 @@ With both IDs, output the Before/After Preview Template with rows for `status` (
 
 - ☐ This file and `references/mcp-tool-map.md` were read before the first write call.
 - ☐ Pattern 2: contact edits used `list_contacts` then `update_contact`; registration edits used Step 4 then `update_attendee_registration`; no `update_attendee` call was made.
-- ☐ Pattern 2: the preview lines for account-wide contact edits, status warnings, money effects and the cancellation email were added where they apply.
+- ☐ Pattern 2: the preview lines for account-wide contact edits, status warnings, money effects and the no-cancellation-email notice were added where they apply; no cancel payload carried `emailConfirmation: true`.
 - ☐ Pattern 3: every `list_sessions` call had `event.id`; no session was picked from 2 or more matches; an accepted write was not reported as enrolled or final.
 - ☐ Pattern 4: both checks ran before the preview; `create_invitee` never carried a status; no registration was written without user-given IDs.
 - ☐ Every write: its own preview and its own "yes", the payload contains only confirmed fields, and no payload contains `userIntent`.

@@ -1,7 +1,7 @@
 {
   "name": "cvent-skills-preview",
-  "description": "Updating event-attendee-management",
-  "version": "1.1.0",
+  "description": "Staging version of Cvent's IQ Skill plugin",
+  "version": "1.2.0",
   "license": "Apache-2.0",
   "author": {
     "name": "cvent"
