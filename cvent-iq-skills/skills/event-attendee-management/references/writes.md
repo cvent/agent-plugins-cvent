@@ -1,6 +1,6 @@
 # Writes (direct mode)
 
-A user asks to change one attendee's contact or registration fields (Pattern 2), add or remove an attendee from a session (Pattern 3), or invite or register a person who isn't in the event yet (Pattern 4). Read this file when `references/direct-mode.md` Intent detection picks Pattern 2, 3 or 4. SKILL.md defines the Resolution steps; `references/direct-mode.md` defines how to output each Resolution STOP.
+A user asks to change one attendee's contact or registration fields (Pattern 2), add or remove an attendee from a session (Pattern 3), invite or register a person who isn't in the event yet (Pattern 4), or add or remove an attendee's role (Pattern 5, in `references/roles.md`, which reuses this file's rules, gate and flows). Read this file when `references/direct-mode.md` Intent detection picks Pattern 2, 3, 4 or 5. SKILL.md defines the Resolution steps; `references/direct-mode.md` defines how to output each Resolution STOP.
 
 ## Contents
 
@@ -20,7 +20,7 @@ A user asks to change one attendee's contact or registration fields (Pattern 2),
 - If the user asks to try again after an error, show the preview again and make ONE more call with the same payload after their affirmative. If that call fails too, stop. DO NOT retry an error the table marks as not retryable. NEVER change the payload shape or ID format to get around an error.
 - Report only what the error text and tool results show. DO NOT guess at the cause or describe a tool's schema.
 
-Attendee Candidate Template (required content), used by Patterns 2 and 3 when Step 2 returned 2 or more attendees:
+Attendee Candidate Template (required content), used by Patterns 2, 3 and 5 when Step 2 returned 2 or more attendees:
 
 ```
 More than one attendee in [event title] matches. Which one do you mean?
@@ -48,15 +48,29 @@ Pattern 2 has two kinds of edit, and each goes to a different tool:
 | --- | --- | --- |
 | Contact standard field | `firstName`, `lastName`, `middleName`, `nickname`, `salutation`, `email`, `ccEmail`, `company`, `title`, `designation`, `pronouns`, `workPhone`, `homePhone`, `mobilePhone`, `workFax`, `homeFax`, `pager`, `workAddress`, `homeAddress`, `primaryAddressType`, `personalWebsite`, `linkedInUrl`, `facebookUrl`, `twitterUrl` | `update_contact` (`standardFields`) |
 | Contact custom field | a contact custom field: `{ id, value: [..] }` | `update_contact` (`customFields`) |
-| Registration field | `status`, `registrationType` (as `{ id }`), `admissionItem` (as `{ id }`), `note`, `referenceId`, `visibility`, `answers` (registration question responses) | `update_attendee_registration` (`registration`) |
+| Registration field | `status`, `registrationType` (as `{ id }` or `{ name }`), `admissionItem` (as `{ id }` or `{ name }`), `note`, `referenceId`, `visibility`, `answers` (registration question responses) | `update_attendee_registration` (`registration`) |
 
-A user who says "prefix" or "honorific" means `salutation`. A request to change an attendee's role (moderator, speaker, host) → STOP. Output: `This skill cannot change attendee roles. Change roles in Cvent directly.`
+A user who says "prefix" or "honorific" means `salutation`. A request to add or remove an attendee's role (moderator, check-in staff, video host, speaker) is not a field edit → Pattern 5 (`references/roles.md`).
 
 Forbidden fields (NEVER write, even if asked): `dateOfBirth`, `socialSecurityNumber`, `nationalIdentificationNumber`, `passport`, `passportNumber`, `npi`, `compliance`, `optOut`, `deleted`, `purged`, `gender`, `sourceId`. If the user asks to change one of these → STOP before any tool call in this step or later. Output: `This skill cannot change [field]. That field must be updated in Cvent directly.`
 
-`emailConfirmation` is never a field the user edits. On a cancel it is always `false`: Cvent does not send a cancellation email through this tool, and `true` on a change to `Cancelled` is rejected with `VALIDATION_FAILED`. On every other status change, leave it out. If the user asks for a cancellation email, say it has to be sent from Cvent directly.
+`emailConfirmation` is set by status, never as a field edit:
 
-Registration type rule: `registrationType` requires the type's ID. Use an ID the user gave, or the ID in the Step P2-4 `attendee_details` response when the requested type is the attendee's current type. This skill has no tool that lists an event's registration types. If no ID is available → STOP. Output: `I could not find the ID for registration type "[name]" in this event. Provide the registration type ID or update it in Cvent directly.` DO NOT guess an ID.
+- Cancel: always `false`. Cvent does not send a cancellation email through this tool, and `true` on a change to `Cancelled` is rejected with `VALIDATION_FAILED`. If the user asks for a cancellation email, say it has to be sent from Cvent directly.
+- Register (Pattern 4, No Response → Accepted): the user chooses. `true` sends Cvent's registration confirmation email; `false` sends none. Step P4-7 asks.
+- Every other status change: leave it out. No email is sent.
+
+Registration type and admission item rule: send `{ id }` when the ID is known (the user gave it, or it is in the Step P2-4 `attendee_details` response for the attendee's current value). Otherwise send `{ name }` with the name exactly as the user gave it; Cvent resolves it. When the user names no admission item and none is on the record, leave `admissionItem` out; Cvent uses the event's default. If the tool returns a list of registration types or admission items instead of a result, nothing was written → output the Option List Template and wait. On the user's pick, return to Step P2-4 (Step P4-8 for a register) with that name; the earlier preview is void. DO NOT pick one. DO NOT guess an ID.
+
+Option List Template (required content):
+
+```
+Cvent could not pick a [registration type | admission item] for [event title]. Which one should [first last] have?
+| # | [Registration type | Admission item] |
+| --- | --- |
+| 1 | [name from the tool's list] |
+No changes were made.
+```
 
 Custom field rule: each `customFields` entry fully replaces the answer for that field. The preview MUST show the complete current answer and the complete new answer, not a delta. Text, number, date and single-select fields take exactly one value.
 
@@ -77,7 +91,7 @@ Status rules (registration edit with a new `status`):
 
 - `status` `No Response` or `Waitlisted` → STOP. Output: `This skill cannot set a registration to [status]. Change it in Cvent directly.`
 - New status `Cancelled` and current status is not `Accepted` or `Pending Approval` → STOP. Output: `[first last]'s registration is [current status], so it can't be cancelled. Only Accepted or Pending Approval registrations can be cancelled. No changes were made.`
-- New status `Accepted`, `Cancelled`, `Pending Approval` or `Denied Approval` → the payload needs `admissionItem.id`. Use the user's admission item ID, or the current `admissionItem.id` from Step 4. If neither exists → STOP. Output: `I could not find the admission item for [first last]'s registration. Provide the admission item ID or change the status in Cvent directly.`
+- New status `Accepted`, `Cancelled`, `Pending Approval` or `Denied Approval` → the payload needs `admissionItem`. Use the admission item the user named (`{ id }` or `{ name }`), or the current `admissionItem.id` from Step 4. If neither exists → leave it out; Cvent uses the event's default (registration type and admission item rule above). The preview shows `Event default` as the new value.
 
 Then output the Before/After Preview Template. DO NOT write anything yet.
 
@@ -128,6 +142,7 @@ Error handling:
 | --- | --- |
 | `update_contact` returns `CONFLICT` | Call `list_contacts` again with the same email and `match = 'exact'`. Output: `The update failed: [new email] already belongs to another contact. No changes were made.` DO NOT retry with the same values. |
 | `update_contact` succeeds, but `updated` lists only some confirmed fields | Output the Update Result Template for the fields in `updated` only, then: `These changes were not saved: [field list].` |
+| `update_attendee_registration` returns a list of registration types or admission items | Nothing was written. Output the Option List Template (Step P2-3). DO NOT retry until the user picks one. |
 | `update_attendee_registration` returns `Cannot convert value to Uuid` | Not retryable. Output the error text verbatim inside a code block, then: `Cvent's connection could not process this change, so make it in Cvent directly. No changes were made.` If the user asks to try again, say the same request will fail the same way. DO NOT call the tool again. |
 | `update_attendee_registration` returns `state = FAILED` or an error | Output the error text verbatim inside a code block, then: `No changes were made.` |
 | `update_attendee_registration` returns `CONFLICT` | Run SKILL.md Step 4 again and return to Step P2-4 with the fresh values. DO NOT retry on the old preview. |
@@ -215,7 +230,7 @@ NEVER say the attendee is enrolled or removed. NEVER retry an accepted request.
 
 `create_invitee` adds a person to the event's invitation list with status No Response. It never registers anyone. Registering a person who isn't in the event takes two writes: `create_invitee`, then `update_attendee_registration`.
 
-**Step P4-1.** Extract the person's email, first name and last name, any other contact fields given (company, title, phone), and, for a register request, the registration type name.
+**Step P4-1.** Extract the person's email, first name and last name, any other contact fields given (company, title, phone), and, for a register request, the registration type and admission item (name or ID) if given.
 
 - No email → ask for it. DO NOT call any tool first.
 - A forbidden field from Step P2-3 is given → STOP with the Step P2-3 forbidden-field message.
@@ -238,9 +253,10 @@ Extra contact fields (company, title or other fields beyond email and names):
 ```
 [first last] is not in [event title] yet. Registering takes two steps, each with its own confirmation:
 1. Add them as an invitee.
-2. Set their registration to Accepted as [registration type].
-Step 2 needs the registration type ID and the admission item ID. This skill cannot look those up, so you will need to give me both IDs, or finish step 2 in Cvent.
+2. Set their registration to Accepted as [registration type | the event's default registration type]. This step can also send them a registration confirmation email; I'll ask before it.
 ```
+
+Use `the event's default registration type` when the user named none.
 
 **Step P4-4: Invite preview.** Output the Invite Preview Template. DO NOT write yet.
 
@@ -265,9 +281,17 @@ The Step P2-5 confirmation gate rules apply, with N = 1.
 | `TOOL_ERROR` | Output the error text verbatim inside a code block, then: `A new contact may have been created. Reply "retry" to try again.` Retry only on "retry". |
 | Any other error | Output the error text verbatim inside a code block, then: `No changes were made.` DO NOT retry. |
 
-**Step P4-6: Register (register requests only).** The payload needs `registrationType.id` and `admissionItem.id`. Use only IDs the user gave in this conversation. If either is missing → STOP. Output: `[first last] is on the invitation list for [event title] with status No Response, but is not registered. To register them, give me the registration type ID and admission item ID for [registration type], or finish the registration in Cvent.` DO NOT guess an ID. DO NOT copy an ID from another attendee's record.
+**Step P4-6: Register (register requests only).** Apply the Step P2-3 registration type and admission item rule: send what the user named (`{ id }` or `{ name }`), and leave out what they didn't, so Cvent uses the event's default. DO NOT copy an ID or name from another attendee's record. → Step P4-7.
 
-With both IDs, output the Before/After Preview Template with rows for `status` (No Response → Accepted), `registrationType` and `admissionItem`, and the `Accepted` money line from Step P2-4. Then apply Steps P2-5 to P2-7 for one `update_attendee_registration` call with `{ attendee: { id }, event: { id }, registration: { status: 'Accepted', registrationType: { id }, admissionItem: { id } } }`.
+**Step P4-7: Confirmation email (register requests only).** If the request already says whether to email the person ("and send the confirmation", "don't email them") → use that answer and go to Step P4-8. Otherwise ask, before the preview (required content):
+
+```
+Should Cvent send [first last] a registration confirmation email when they are registered? Reply "send email" or "no email".
+```
+
+DO NOT output the preview until the user answers. A reply that is neither → ask again. NEVER default to either answer.
+
+**Step P4-8: Register preview and write.** Output the Before/After Preview Template with rows for `status` (No Response → Accepted), `registrationType` and `admissionItem` (the name or ID given, or `Event default`), and `Confirmation email` (`(none)` → `Send` or `Don't send`), and the `Accepted` money line from Step P2-4. Then apply Steps P2-5 to P2-7 for one `update_attendee_registration` call with `{ attendee: { id }, event: { id }, registration: { status: 'Accepted', registrationType?: { id } | { name }, admissionItem?: { id } | { name }, emailConfirmation: <true for Send, false for Don't send> } }`. In the Update Result Template, show the registration type and admission item from the response; if the response doesn't name them, show `Event default`. A reply to the preview that changes the email choice is a changed value: return to Step P4-8 with the new choice.
 
 ## Checklist (writes)
 
@@ -275,7 +299,7 @@ With both IDs, output the Before/After Preview Template with rows for `status` (
 - ☐ Pattern 2: contact edits used `list_contacts` then `update_contact`; registration edits used Step 4 then `update_attendee_registration`; no `update_attendee` call was made.
 - ☐ Pattern 2: the preview lines for account-wide contact edits, status warnings, money effects and the no-cancellation-email notice were added where they apply; no cancel payload carried `emailConfirmation: true`.
 - ☐ Pattern 3: every `list_sessions` call had `event.id`; no session was picked from 2 or more matches; an accepted write was not reported as enrolled or final.
-- ☐ Pattern 4: both checks ran before the preview; `create_invitee` never carried a status; no registration was written without user-given IDs.
+- ☐ Pattern 4: both checks ran before the preview; `create_invitee` never carried a status; no registration type or admission item was guessed or copied from another record; a returned option list was shown, not picked from; the register payload carried `emailConfirmation` matching the user's answer to Step P4-7.
 - ☐ Every write: its own preview and its own "yes", the payload contains only confirmed fields, and no payload contains `userIntent`.
 
 🛠️ Generated by AI - edited and modified by a human

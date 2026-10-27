@@ -2,7 +2,7 @@
 
 Another Cvent workflow skill invokes this skill to resolve an event and its attendees before doing its own work. Read this file when the caller passes `event_identifier`. This file defines the contract and how each Resolution step outcome maps to the output. SKILL.md defines the steps.
 
-Library mode is read-only. It MUST NOT call any write tool: `update_contact`, `create_contact`, `create_invitee`, `update_attendee_registration`, `update_attendee`, `create_session_registration` or `delete_session_registration`. It does not fetch update context. A caller that needs to change an attendee, contact or session MUST hand the user to direct mode (Patterns 2, 3 and 4), where the preview-and-confirm gate applies. A caller MUST NOT call a write tool itself with records this skill returned.
+Library mode is read-only. It MUST NOT call any write tool: `update_contact`, `create_contact`, `create_invitee`, `update_attendee_registration`, `update_attendee`, `create_session_registration` or `delete_session_registration`. It does not fetch update context. A caller that needs to change an attendee, contact or session MUST hand the user to direct mode (Patterns 2 to 5), where the preview-and-confirm gate applies. A caller MUST NOT call a write tool itself with records this skill returned.
 
 ## Contract
 

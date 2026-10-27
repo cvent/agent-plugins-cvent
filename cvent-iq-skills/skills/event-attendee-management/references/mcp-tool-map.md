@@ -20,7 +20,8 @@ Tool names are bare. All tools come through one Cvent MCP connection, and its na
 | --- | --- | --- |
 | Events and attendees | `find_events`, `event_details`, `find_attendees`, `attendee_details` | none |
 | Sessions | `list_sessions` | `create_session_registration`, `delete_session_registration` |
-| Registrations and invites | none | `create_invitee`, `update_attendee_registration` (`update_attendee` is never called) |
+| Registrations and invites | none | `create_invitee`, `update_attendee_registration` |
+| Roles | `attendee_details` (registered check) | `update_attendee` |
 | Contacts | `list_contacts` | `create_contact`, `update_contact` |
 
 A write tool may be missing from the user's Cvent connection. The tool availability rule in `references/writes.md` handles that.
@@ -159,10 +160,10 @@ Nothing is written on any error except `TOOL_ERROR`, which may leave a new conta
 
 **Behavior to design around:**
 
-- **Admission item.** A new status of `Accepted`, `Cancelled`, `Pending Approval` or `Denied Approval` needs `admissionItem = { id }`.
+- **Registration type and admission item.** Each takes `{ id }` or `{ name }`. When one is left out where it is needed (for example `admissionItem` on a change to `Accepted`, `Cancelled`, `Pending Approval` or `Denied Approval`), Cvent uses the event's default. When the event has no default, nothing is written and the tool returns a list of the event's registration types or admission items to choose from. This works on both register and update.
 - **Status the skill can't set.** `No Response` and `Waitlisted` can't be set.
 - **Allowed status changes.** A disallowed change returns `INVALID_STATE_TRANSITION`. The skill checks the main case before the preview: `Cancelled` is allowed only from `Accepted` or `Pending Approval`.
-- **Email.** `emailConfirmation` is off unless set, and a change with no status change never sends email. A cancellation email cannot be sent through this tool: `emailConfirmation: true` on a change to `Cancelled` returns `VALIDATION_FAILED`. This skill always sends `false` on a cancel and leaves the field out of every other write (`references/writes.md` Step P2-6).
+- **Email.** `emailConfirmation` is off unless set, and a change with no status change never sends email. `emailConfirmation: true` on a change to `Accepted` sends the registration confirmation email. A cancellation email cannot be sent through this tool: `emailConfirmation: true` on a change to `Cancelled` returns `VALIDATION_FAILED`. This skill sends the user's choice on a register (`references/writes.md` Step P4-7), always sends `false` on a cancel, and leaves the field out of every other write.
 - **Money effects.** `Accepted` may charge, a registration type change may reprice, and `Cancelled` may refund or add a fee. The preview must say so.
 - **Direct writes.** A change to `Visited`, or one that leaves the attendee at `No Response`, `Visited`, `Declined`, `Cancelled` or `Waitlisted`, accepts only `status`, `note` and `referenceId`.
 - **Result `state`:**
@@ -170,11 +171,26 @@ Nothing is written on any error except `TOOL_ERROR`, which may leave a new conta
   - `PROCESSING`: processing continues after the call returns. The attendee may still show the old values. Re-read with `attendee_details` and don't report the change as done until the re-read shows it.
   - `FAILED`: nothing was written. `errorCode` says why.
 - **`CONFLICT`:** nothing was written. Re-read the attendee and show the user before any retry.
-- **IDs.** The registration type and admission item IDs come from `attendee_details`. This skill has no tool that lists an event's registration types or admission items. When an ID isn't in a response the skill already has, the skill stops. Never guess an ID.
+- **IDs.** The attendee's current registration type and admission item IDs come from `attendee_details`. For any other value, send the name the user gave, or leave the field out for the event default. Never guess an ID, and never pick from a returned list.
 
 ### `update_attendee`
 
-Roles only (moderator, speaker room, video host and similar). No pattern in this skill calls it; if a user asks to change a role, tell them it isn't supported in this skill. Some connectors still show an older schema for this tool, with `contact` and `registration` objects. Don't use them. Contact edits go to `update_contact`, and registration edits go to `update_attendee_registration`.
+**Use for:** adding and removing attendee roles (Pattern 5 in `references/roles.md`). Roles only. Contact edits go to `update_contact`, and registration edits go to `update_attendee_registration`.
+
+**Key inputs:** `attendee = { id }`, `event = { id }` (must be the attendee's own event), and `rolesToAdd` and/or `rolesToRemove`. Each entry has `role`, optional `sessionIds` (1–10 session UUIDs) and, on adds, optional `oaPermissions`. Omit a list when it would be empty.
+
+**Behavior to design around:**
+
+- **Old schema.** Some connectors still show an older schema for this tool, with `contact` and `registration` objects and no `rolesToAdd`. Don't call it in that case (Step P5-1).
+- **Roles.** `GLOBAL_MODERATOR`, `SESSION_MODERATOR`, `AUDIENCE_ENGAGEMENT_GLOBAL_MODERATOR`, `AUDIENCE_ENGAGEMENT_MODERATOR`, `SPEAKER_ROOM_MODERATOR`, `VIDEO_HOST_MODERATOR`, `OA_USER`. There is no speaker role.
+- **Registered only.** Roles can only be assigned to registered attendees (status `Accepted`).
+- **Team members.** No tool adds a team member as its own record. A team member is a registered attendee with a role: register first if needed, then `update_attendee`.
+- **Essentials sessions.** An Essentials event has one platform-created session, and its agenda entries are program items. Session-scoped roles on Essentials go to that one session (Step P5-5).
+- **No current-roles read.** No read tool returns an attendee's roles. The response is the only source: `updated.roles` lists what was added and removed, and `current.roles` lists all roles after the write.
+- **No-ops.** Adding a role already held, or removing one not held, changes nothing and is not an error.
+- **`OA_USER` remove.** Removing it revokes every OnArrival permission. The old values are not kept; adding the role back needs each permission set again. Never send `oaPermissions` on a remove.
+- **`oaPermissions`.** Only the fields sent are set. `READ_ONLY` is valid only for `OnArrivalAttendeeDetails` and `OnArrivalManageTeamMembers`.
+- **Errors.** An unknown attendee ID returns `NOT_FOUND`. An event that isn't the attendee's own returns `VALIDATION_FAILED`, and nothing is written.
 
 ## Contacts
 
