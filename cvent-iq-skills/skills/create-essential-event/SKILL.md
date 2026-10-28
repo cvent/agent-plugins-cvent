@@ -118,7 +118,8 @@ everything extracted, before asking anything. Use the same rows as the Step 4
 table, plus any custom field answers the brief gives. Rules for this table:
 
 * Only rows with a value from the brief.
-* Write dates and times for reading, in the event's timezone. If no timezone is
+* Write start and end as weekday, date and time for reading, in the event's
+  timezone. If no timezone is
   known yet, write the time as the brief gives it and leave the Timezone row out
   until it is known.
 * If a value does not match a valid choice for a custom field, still show it in
@@ -159,7 +160,7 @@ event types. Do not show a progress line on this first reply.
 >
 > I need a few more details to move ahead:
 >
-> [the questions, one Need your input block each, in the order set out in The ask]
+> [the questions, in one Need your input block, in the order set out in The ask]
 
 Show only rows that have a value. If the user stated the timezone, or confirmed
 it after a question, show it as a plain value, such as Eastern Time. If it was
@@ -167,34 +168,46 @@ derived from the venue or city the user gave, show it with its source, for examp
 Eastern Time (from the venue). If
 the user gave a value
 that is not a valid choice, show it in the table marked "(needs your input)" and
-ask about it in a Need your input block, for example: the brief says "Central,"
+ask about it in the Need your input block, for example: the brief says "Central,"
 which is not one of the options.
 
-**The ask.** Put every question in one message, after the table. Items go in this
-order: the title, then any missing date, time, or timezone, then the custom
-fields, mandatory ones first and optional ones marked (optional).
+**The ask.** Put every question in one message, after the table, inside a single
+Need your input block. Items go in this order: the title, then any missing date,
+time, or timezone, then the required custom fields.
 
-Format each question like this:
+Format the block like this:
 
 **Need your input.**
 
-[One line saying what is wrong or missing.]
+I'm missing a few details before creating the event.
 
-Which one should I use?
+1. [Question or field name], required. Pick one:
+   a. [Choice]
+   b. [Choice]
+   c. [Choice]
+2. [Free text field], required. Type a value.
+3. [Field name], required. Pick one:
+   a. [Choice]
+   b. [Choice]
 
-1. [Choice]
-2. [Choice]
-3. [Choice]
+Reply like: 1b, 2 Priya Shah, 3a
 
-Rules: a numbered list, one choice per line, the choice text exactly as the
-account shows it, for six choices or fewer. For seven or more, put the choices on
-one line separated by commas and let the user reply by name. Free text questions,
-such as a title, a date and time, a timezone, or a free text custom field, get
-the same heading and one line, with no list. The user can reply with a number or
-a name. When there are several questions, give each its own block, in order. This
-format covers questions about missing or mismatched event details and questions
-raised by validation findings. It does not change the template choices in Step 6,
-the confirmation question in Step 7, or the offers in Step 9.
+Optional fields: [up to three names, then "and N more"]. Reply "show optional" or
+name the ones you want.
+
+Rules: the heading appears once per message, never once per question. Number the
+questions and letter the choices, one choice per line, the choice text exactly as
+the account shows it, for six choices or fewer. For seven or more, put the choices
+on one line separated by commas and let the user reply by name, for example
+"3 Wholesale". Free text questions, such as a title, a date and time, a timezone,
+or a free text custom field, get a number and one line, with no choices and no
+"Which one should I use?" line. If only one thing is missing, use the same block
+with one numbered item. Build the reply hint from the items actually asked. The
+user can reply with the question number and a letter or a name. This format covers
+questions about missing or mismatched event details and questions raised by
+validation findings. When one save response returns several findings that need an
+answer, put them in the same block. It does not change the template choices in
+Step 6, the confirmation question in Step 7, or the offers in Step 9.
 
 Title is the only required event field. If there's no title, ask for it.
 
@@ -202,13 +215,33 @@ Title is the only required event field. If there's no title, ask for it.
 message, together with the title ask and any required custom fields.
 
 * No date or time given: ask for it and offer the default.
+* A multi day event with no times: ask once for the start and end times and offer
+  the multi day default.
 * No timezone, and no venue or city given: ask for the timezone.
 * A timezone stated, or a venue or city given: do not ask about the timezone.
 
-> "What date, time, and timezone? If you don't have one yet, I'll set it for
-> [30 days from today] from 8:00 to 8:30 AM. I'll still need the timezone."
+> "When does it start and end, and in which timezone? One day or several both
+> work. If you don't have it yet, I'll set it for [30 days from today] from 8:00
+> to 8:30 AM. I'll still need the timezone."
 
-Ask this as a Need your input block with no list.
+For a multi day event with no times:
+
+> "What time does it start on [first day] and end on [last day]? If you don't have
+> them yet, I'll set 8:00 AM on [first day] to 5:00 PM on [last day]."
+
+Ask these as items in the Need your input block, with no choices.
+
+**Single or multi day.** Work out from the user's words whether the event runs one
+day or several. Accept a date range ("December 10 to 12"), a day count ("3 day
+event"), or a full start and end date and time. For a day count, the end date is
+the start date plus the count minus 1. If a day count has no start date, ask for
+the start date. If the user gives a range or count with times, such as "9 to 5",
+save the span from the first day's start time to the last day's end time and ask
+nothing. If the user gives a range or count with no times, ask once and offer the
+multi day default. If the user gives only one of the two times, ask for the
+missing one once and offer the matching default (8:00 AM for a missing start, 5:00
+PM for a missing end). Ask once per event. Don't re-ask if they change other
+fields later.
 
 If only the timezone is missing, ask only for that: "Which timezone should this
 event use?" If they give a date and time, use it. If they say go with the
@@ -217,19 +250,29 @@ change other fields later.
 
 If the date they give is before today, say so before saving: "That date has
 already passed. What date would you like instead?" and offer the default date and
-time, in the Need your input format with no list. Never save a date in the past.
+time, as an item in the Need your input block with no choices. This covers the end
+date too: if only the end date has passed, ask for a new end date. Never save a
+date in the past.
+
+If the end comes before the start, say so before saving and ask which dates to
+use, as an item in the Need your input block:
+
+> 1. The end, [end], comes before the start, [start]. Which should I use?
+>    a. [start date] to [end date]
+>    b. Something else. Type the dates.
 
 **Defaults** for a date and time the user didn't provide, applied after that one
 ask: start date 30 days from today, start time 8:00 AM, end time 30 minutes after
-the start. The table is in `references/event-type-rules.md`.
+the start. For a multi day event, the default is 8:00 AM on the first day to 5:00
+PM on the last day. The table is in `references/event-type-rules.md`.
 
 **End time.** Use the end time or duration the user gives, such as "to 11 AM" or
 "for 2 hours". Otherwise use 30 minutes after the start, whether the user gave the start or it
-was defaulted, even when that passes midnight (an 11:45 PM start ends at 12:15 AM the next day). Do the arithmetic on
-the local clock time and write the result with the Z, with no conversion. If the
+was defaulted, even when that passes midnight (an 11:45 PM start ends at 12:15 AM the next day). For a multi day event, the end date is the last day and the end time is the one the user gives, or the multi day default. Do the arithmetic on
+the local clock time. If the
 user gives an end but no start, ask for the start once, in the same ask. Do not
-guess one. The summary shows the End as a plain time, with no note about how it
-was set.
+guess one. The summary shows the End with its weekday, date and time, with no note
+about how it was set.
 
 **Timezone.** Use the first of these that applies:
 
@@ -240,36 +283,22 @@ was set.
 3. Otherwise ask, as above.
 
 If the timezone the user stated and the timezone of the venue or city they gave
-do not match, add one short question to the same ask, as a Need your input block
-with the two timezones as the numbered choices: "Your details say
+do not match, add one short question to the same ask, as an item in the Need your
+input block with the two timezones as the lettered choices: "Your details say
 [stated timezone], and [city] is on [venue timezone]. Which should I use?" Use
 their answer. If the two match, or only one is given, say nothing about it.
 
 Send it in `event.timezone` as an IANA name. The tool rejects anything else,
 including SGT or Pacific, so map what the user says to the right name. The map,
 and the abbreviations that need a question, are in `references/event-type-rules.md`.
-Ask which one they mean, as a Need your input block with the zones as numbered
-choices, when an abbreviation fits more than one zone. Do not ask when the venue
+Ask which one they mean, as an item in the Need your input block with the zones as
+lettered choices, when an abbreviation fits more than one zone. Do not ask when the venue
 or city already settles it. Ask for the city when the venue is only a country with
 several zones. Never show the user the term IANA.
 
 If the user says they don't know their timezone, ask which city they are in and
 use that city's timezone. If they still can't say, tell them the event needs a
 timezone to set the time correctly and wait. Do not save without one.
-
-**Send the time exactly as the user gave it.** `startDate` and `endDate` carry
-the local date and time the user stated, or the default, written with a Z
-suffix. The Z is only a format requirement: the tool reads the time as local to
-`event.timezone`. Do not convert to UTC. Do not apply daylight saving or summer
-time offsets. The timezone field carries the zone, so the event shows the time
-the user asked for.
-
-Examples of what is sent are in `references/event-type-rules.md`.
-
-The date and time shown to the user must always equal what the user said. After
-every save, read `startDate` and `endDate` from the response as local times. If
-either differs from what the user gave, including a date that moved to another
-day, correct it and save again before showing anything.
 
 **Language and locale.** Events are created in English with the United States
 locale. If the user asks for another language or locale, say once: "This
@@ -298,16 +327,33 @@ the brief only. Do not invent food, speakers, materials, or outcomes. Include it
 in the event details and in the first table, and end that first reply with: "I
 added a description. Please review it." Do not wait for approval before saving.
 
-**Custom fields.** Present every field from Step 2 in the same ask as any
-missing event details, after the title and the date, time, and timezone, under
-the line "I need a few more details to move ahead:", required ones first and
-optional ones marked (optional). Show each field's name,
-and for choice fields, the valid choice text as the numbered choices of a Need
-your input block.
+**Custom fields.** Present every required field from Step 2 in the same ask as
+any missing event details, after the title and the date, time, and timezone,
+under the line "I need a few more details to move ahead:". Show each field's
+name, and for choice fields, the valid choice text as the lettered choices of an
+item in the Need your input block.
+
+**Optional fields.** Do not put optional fields in the block. After the reply
+hint, add one plain line that names up to three optional fields that have no
+answer yet, then "and N more" for the rest, and tells the user how to see them:
+
+> Optional fields: Department Manager, Division, Date and Time of certification,
+> and 6 more. Reply "show optional" or name the ones you want.
+
+If there are three or fewer, name them all and leave out "and N more". If there
+are none, leave the line out. Make the offer once per event, in the first message
+that asks the user something. If nothing is asked in the first message, put the
+line under the first table you show. When the user asks to see them, show them in
+one Need your input block in the format above, each marked (optional) with "Type
+a value, or skip" or "Pick one, or skip". If they name fields, show only those.
+An optional answer the user already gave is saved as usual. If the user ignores
+the offer or skips a field, leave it out of the save, say nothing, and do not
+raise it again unless they do.
 
 Required fields can't be skipped. If the user skips one, say why and ask again:
 "[Field] is required on your account, so I can't leave it out. Which one: [the
-choices]?" Use the Need your input format, with the choices as the list. Never save without an answer and never invent one. Optional fields can
+choices]?" Add it to the Need your input block, with the choices lettered under
+it. Never save without an answer and never invent one. Optional fields can
 be skipped with no comment. Leave a skipped optional field out of the save.
 
 Collect everything in one ask rather than one field at a time.
@@ -325,7 +371,7 @@ which one they mean.
 
 Call `mcp__Cvent__save_event_draft` without a `draftId`:
 - `draftEventType`: `ESSENTIALS`
-- `event`: title, start and end as the local date and time the user gave written with a Z, `timezone` as an IANA name, and any optional fields collected
+- `event`: title, start and end for the time the user gave, `timezone` as an IANA name, and any optional fields collected
 - `customFieldAnswers`: map of field id to a list of answers, for every answer collected
 - `templateSelections`: map of category to template id, if any were resolved
 
@@ -333,9 +379,7 @@ Each custom field answer is a list of strings. Single-choice, free text, date,
 and number fields carry one element. Multi-choice fields carry one or more. For
 choice fields, send the choice `text`.
 
-Store the returned `draftId`. Never display it. The response returns start and
-end exactly as sent. Read them as local times in the event's timezone, write
-them for reading, and check they match what the user said.
+Store the returned `draftId`. Never display it.
 
 Tell the user what's set up so far, as a two column table with only the rows
 that have a value. Say "set up", not "created".
@@ -345,8 +389,8 @@ that have a value. Say "set up", not "created".
 > | Field | Value |
 > |---|---|
 > | Title | [title] |
-> | Start | [written for reading, in the event's timezone] |
-> | End | [written for reading, in the event's timezone] |
+> | Start | [weekday, date and time, in the event's timezone] |
+> | End | [weekday, date and time, in the event's timezone] |
 > | Timezone | [timezone written for reading] |
 > | Capacity | [capacity] |
 > | Location | [venue and address] |
@@ -393,16 +437,28 @@ Route each finding by its `path` and `severity`:
   See Step 6.
 * `TIMEZONE_DEFAULT_APPLIED`: the skill always sends a timezone, so this should
   not appear. If it does, ask for the city and save again.
+* `DRAFT_REQUIREMENTS_UNAVAILABLE`: see Downstream service unavailable below.
 
 Any other code: handle it by severity. ERROR blocks and needs a correction.
 INCOMPLETE needs an input. WARNING is noted to the user and the flow continues.
 
+**Downstream service unavailable.** If a save returns
+`DRAFT_REQUIREMENTS_UNAVAILABLE`, the details were saved but the server could not
+work out what is still needed. Say nothing yet. Save again with the same `draftId`
+and the same values, up to two more times. As soon as a response comes back
+without that finding, carry on from it as normal. If the third response still
+returns it, stop and tell the user: "I couldn't finish checking your draft because
+the event service isn't responding. Your details are saved. Ask me to try again in
+a few minutes." When they ask, save again with the same `draftId`. Never start a
+new draft for this.
+
 **Dates in the past.** `EVENT_DATES_IN_PAST` is a warning, but the server has
 already moved the dates in the draft. Do not carry on. Tell the user: "That date
 has already passed. What date would you like instead? If you'd rather, I can set
-it for [30 days from today] from 8:00 to 8:30 AM." Write their answer with a Z,
-save again, and check that the warning is gone. Never accept the date the server
-suggests without asking.
+it for [30 days from today] from 8:00 to 8:30 AM." Save their answer
+again and check that the warning is gone. If it is the end date that has
+passed, ask for a new end date instead. Never accept the date the server suggests
+without asking.
 
 **Status `READY` with no ERROR or INCOMPLETE findings.** Go to Step 7.
 
@@ -441,7 +497,10 @@ both.
    in bold followed by the category's one liner from `references/template-categories.md`, for
    example "**Registration:** Pick the registration form with your
    organization's required questions and consent language.", then the template
-   names as a numbered list. Never show ids. Outside the progress line, never
+   names as a numbered list. Show up to 10 names, in the order the server returns
+   them. If there are more, add "and N more. Type a name to choose one not shown."
+   Accept a number or a name, ignoring case. If a typed name matches more than one
+   template, ask which. Never show ids. Outside the progress line, never
    mention automatically applied categories or any other category in that
    message. Wait for the choice and remember the name, for the summary.
 5. Call `mcp__Cvent__save_event_draft` with `draftId` and
@@ -469,8 +528,8 @@ Present a summary table. Show only rows that have a value:
 | Field | Value |
 |---|---|
 | Title | [title] |
-| Start | [written for reading, in the event's timezone] |
-| End | [written for reading, in the event's timezone] |
+| Start | [weekday, date and time, in the event's timezone] |
+| End | [weekday, date and time, in the event's timezone] |
 | Timezone | [timezone written for reading, for example Central Time (Chicago)] |
 | Capacity | [capacity] |
 | Language | English |
@@ -486,11 +545,6 @@ Present a summary table. Show only rows that have a value:
 | Survey | [template name, with (Applied automatically) when the server chose it] |
 | Registration | [template name, with (Applied automatically) when the server chose it] |
 | Data privacy | [template name, with (Applied automatically) when the server chose it] |
-
-The draft returns start and end exactly as sent, with a Z. Read them as local
-times in the event's timezone and write them for reading. For example,
-`2026-11-03T09:00:00.000Z` for a Pacific event is 9:00 AM on November 3. Never
-convert them.
 
 Show a row for every category that has a template, using the display names
 above, always with the template's name. Where the user chose it, show the name
@@ -578,8 +632,8 @@ tools for the Cvent event details tool and use it. If none is found, say the
 website link couldn't be fetched and give the manage link only.
 
 Time check: the same `mcp__Cvent__event_details` response carries the saved start and end.
-Compare them with the start and end the user confirmed in Step 7, in the event's
-timezone. If they differ, note it for the closing message. Never state the times
+Compare both the dates and the times with the start and end the user confirmed in
+Step 7, in the event's timezone. If they differ, note it for the closing message. Never state the times
 match unless you compared them.
 
 Never build either link by hand. Both come from tool responses.
@@ -663,7 +717,7 @@ list what is still to do. Don't promise to do it later.
 **If there are no asks,** offer three options as a numbered list:
 
 > "What would you like to do next?
-> 1. Plan the agenda. Add sessions, speakers, and timings.
+> 1. Plan the agenda.
 > 2. Connect your tools. Send registration data to Salesforce, Marketo, HubSpot, or Eloqua.
 > 3. Invite people. Add the attendees you want to register."
 
@@ -694,12 +748,12 @@ Input: "Create an Essentials event 'Partner Briefing' on December 10 2026, 10am 
 11am Eastern. Region East."
 
 Expected: Open with a short thanks line and the preview table (Title, Start, End,
-Timezone, Region). Nothing is missing, so save in the same turn with start
-`2026-12-10T10:00:00.000Z`, end `2026-12-10T11:00:00.000Z`, timezone
-`America/New_York`, and Region East. Ask for any template choice one at a time.
+Timezone, Region). Nothing is missing, so save in the same turn for 10:00 to 11:00 AM on
+December 10 in `America/New_York`, with Region East. Ask for any template choice one at a time.
 Then show the summary table and ask "Ready to create your event, or is there
 anything you'd like to change?" After a yes, create the event and close with the
-manage link and the website link.
+manage link and the website link. If the account has optional custom fields, put
+the optional fields line under the first table.
 
 **Ambiguity**
 
@@ -711,13 +765,14 @@ the preview table with the Timezone row left out, then ask:
 
 > **Need your input.**
 >
-> CST could mean more than one timezone.
+> I'm missing a few details before creating the event.
 >
-> Which one should I use?
+> 1. CST could mean more than one timezone. Pick one:
+>    a. US Central
+>    b. China
+>    c. Cuba
 >
-> 1. US Central
-> 2. China
-> 3. Cuba
+> Reply like: 1a
 
 Save only after the user answers.
 

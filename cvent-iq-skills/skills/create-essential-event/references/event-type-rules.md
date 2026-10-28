@@ -22,7 +22,7 @@ customer dinners, roadshow stops.
 "essentials event", "simple event", "basic event", "quick event", "internal
 event", "field marketing event", "lunch and learn", "happy hour", "all-hands",
 "team meeting", "office social", "team standup", "training session", "customer
-dinner", "roadshow event", "in-person event".
+dinner", "roadshow event", "in-person event", "offsite", "workshop".
 
 ## Trigger phrases that mean a different skill
 
@@ -31,7 +31,7 @@ dinner", "roadshow event", "in-person event".
 "hosted online", "live stream".
 
 **Standard:** "conference", "summit", "annual event", "hybrid event",
-"multi-day conference", "standard event".
+"standard event".
 
 Only when the user explicitly asks for one of these, say that Webinar and Standard
 events are not supported. Otherwise say nothing about other event types.
@@ -45,7 +45,9 @@ events are not supported. Otherwise say nothing about other event types.
 | Title | Yes | None. Ask. | |
 | Start date | No | 30 days from today | Ask once before defaulting |
 | Start time | No | 8:00 AM | Ask once before defaulting |
+| End date | No | Same day as the start date | Multi day: the user's range or day count (start date plus count minus 1) |
 | End time | No | 30 minutes after the start time | Ask once before defaulting. The user's end time or duration wins. See End time in SKILL.md |
+| Multi day times | No | 8:00 AM on the first day to 5:00 PM on the last day | Ask once before defaulting |
 | Timezone | Asked if unknown | None. Ask | The user's, then the venue's, then ask. IANA name in `event.timezone`. Required before READY. Shown in every summary |
 | Language | No | Not sent | English applies. Optional `language` on `EventDetails` is a follow up |
 | Locale | No | Not sent | United States applies. Optional `locale` on `EventDetails` is a follow up |
@@ -62,18 +64,7 @@ the event is created.
 
 ## Dates and times
 
-`startDate` and `endDate` carry the local date and time the user gave, written
-with a Z suffix. The tool reads them as local to `event.timezone`. Do not convert
-to UTC and do not apply daylight saving offsets. Send the timezone separately in
-`event.timezone` as an IANA name.
-
-| Local time the user gave | Timezone | Sent as |
-|---|---|---|
-| Nov 3 2026, 9:00 AM | `America/Los_Angeles` | `2026-11-03T09:00:00.000Z` |
-| Oct 30 2026, 9:00 AM | `America/Los_Angeles` | `2026-10-30T09:00:00.000Z` |
-| Nov 12 2026, 6:00 PM | `America/Chicago` | `2026-11-12T18:00:00.000Z` |
-| Dec 8 2026, 9:00 AM | `Asia/Singapore` | `2026-12-08T09:00:00.000Z` |
-| Aug 23 2027, 9:00 AM | `Europe/London` | `2027-08-23T09:00:00.000Z` |
+Send the timezone in `event.timezone` as an IANA name.
 
 Timezone, in order: the one the user states, then the venue's, then ask. A city
 that appears only in the event title is not a venue. The tool rejects anything
@@ -92,17 +83,15 @@ wrong.
 
 The tool does not read the timezone from the venue. The skill does that.
 
-The draft returns start and end exactly as sent. Read them as local times in the
-event's timezone for the summary. `2026-11-03T09:00:00.000Z` for a Pacific event
-is 9:00 AM.
-
 A venue or city the user gives settles the timezone, so do not ask: a London venue
 with BST is `Europe/London`. Never show the user the term IANA.
 
 A date before today returns `EVENT_DATES_IN_PAST`, and the server moves the dates.
-Ask for a future date instead. Never accept the suggested date without asking.
+Ask for a future date instead. This covers the end date too. Never accept the
+suggested date without asking.
 
-End before start is rejected with an ERROR finding.
+End before start is rejected with an ERROR finding. The skill checks it before
+saving and asks which dates to use.
 
 ---
 
