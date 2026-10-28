@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "Cvent": {
-      "type": "http",
-      "url": "https://platform.mcp.cvent.com/mcp"
-    }
-  }
-}

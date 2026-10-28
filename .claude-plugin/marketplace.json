@@ -9,11 +9,9 @@
       "name": "cvent-iq-skills",
       "source": "./cvent-iq-skills",
       "version": "1.3.1"
-    },
-    {
-      "name": "cvent-skills-preview",
-      "source": "./cvent-skills-preview",
-      "version": "1.2.0"
     }
-  ]
+  ],
+  "renames": {
+    "cvent-skills-preview": null
+  }
 }
