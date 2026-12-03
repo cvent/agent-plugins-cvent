@@ -1,7 +1,7 @@
 {
   "name": "cvent-iq-skills",
   "description": "Cvent IQ Skills Plugin",
-  "version": "1.3.5",
+  "version": "1.3.6",
   "license": "Apache-2.0",
   "author": {
     "name": "cvent"
