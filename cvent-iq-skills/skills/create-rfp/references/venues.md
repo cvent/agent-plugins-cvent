@@ -39,7 +39,7 @@ Garden Inn") is looked up, never guessed:
 A chain with no specific property ("a Marriott in Chicago") is a shortlist, not a lookup. Do not
 search the web, do not reuse an ID from another conversation, do not create a placeholder.
 
-**An email address or a venue outside Cvent** ("send it to events@hiltonabc.com", "my local
+**An email address or a venue outside Cvent** ("send it to events@venue.example", "my local
 banquet hall") cannot receive an RFP from here: RFPs go only to venues in the Cvent Supplier
 Network, by ID. Say so in one sentence, then offer the lookup when a property name is given or
 implied ("I can look up the Hilton ABC in Boston in Cvent."), or adding the venue in Cvent when
@@ -99,12 +99,15 @@ for "widget context").
 When the venue search skill hands a selection back, the IDs enter through source 1 above.
 
 **Venue first handoff.** When the planner picked venues before any draft existed ("Done" after
-clicking, or names typed), the handoff carries the venues and the brief. In one turn: create the
-draft from the brief, attach every venue with `mcp__Cvent__update_draft_rfp_suppliers`, and reply with the full
-table, the Venues row listing them from `suppliersAdded`. A fit note the venue skill passes (a
+clicking, or names typed), the handoff carries the venues and the brief. In one turn: call
+`mcp__Cvent__create_draft_rfp` once with the brief and every venue in `supplierIds` (no supplier
+call in that turn), and reply with the full table, the Venues row listing the draft's venues. A fit note the venue skill passes (a
 venue outside the brief's destination) is one plain line under the table, for example "Courtyard
 by Riverside is in Jersey City, NJ, not New York City." Missing dates, rooms or other mandatory
-values become open items as usual; with none open, the send confirmation follows the table. No
+values become open items as usual; with none open, the send confirmation follows the table. This is
+the first time the planner sees the RFP, so the confirmation's last line invites changes in the
+same reply: "Reply Send to proceed, or tell me what to change first, for example meeting times, a
+dinner or breakout rooms. You can also add more venues." No
 venue turn is offered, since the venues are chosen; "add more" runs one with attached venues
 excluded.
 

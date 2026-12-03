@@ -10,7 +10,7 @@ about one.
   otherwise the options layout numbered from 1 again. The continuation total counts matches after
   exclusions, so it is never compared with the first search's total.
 - **Comparison**, when the planner asks for one: cards with the compared figures first when the
-  host renders them, otherwise a table with a row per venue in provider order
+  host renders them, otherwise a table with a row per venue in the order shown
   (or the order the planner asked for). The first column is the venue name linked to `profileUrl`.
   The other columns are the brief's needs, with the planner's ask in the header. Right-align
   numbers, and write "not listed" in a cell whose field is missing. Below the table, add a one-line

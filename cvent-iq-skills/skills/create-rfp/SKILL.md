@@ -1,6 +1,6 @@
 ---
 name: create-rfp
-description: "Get quotes from hotels and venues for a business event by creating a Cvent RFP (request for proposal). The default door for sourcing: use when someone wants to plan, organise, book, source or get pricing for an offsite, kickoff, conference, training, team dinner or board meeting (\"get quotes for our offsite\", \"set up an RFP for 120 people in Austin in March\"); on any description of an event's needs, with or without the word RFP; on a brief, an email or another agent's event details; on a venue pick from the venue search skill; and on \"what is an RFP\". An explicit ask to see or shortlist venues goes to the venue search skill; sending is send-rfp. Not for leisure travel."
+description: "Get quotes from hotels and venues for a business event by creating a Cvent RFP (request for proposal). The default door for sourcing: use when someone wants to plan, organise, book, source or get pricing for an offsite, kickoff, conference, training, team meeting, team dinner or board meeting (\"I need a hotel for a small team meeting in Austin\", \"get quotes for our offsite\", \"set up an RFP for 120 people in Austin in March\"); on any description of an event's needs, with or without the word RFP, however few details it gives (load it before asking anything or offering choices; it asks for what is missing); on a brief, an email or another agent's event details; on a venue pick from the venue search skill; and on \"what is an RFP\". An explicit ask to find, see, compare or shortlist venues goes to the venue search skill, even with a full brief (\"help me find a hotel in Boston for…\"); sending is send-rfp. Not for leisure travel."
 ---
 
 # Cvent RFP: Create
@@ -11,9 +11,10 @@ never shows the planner a UI. The planner may be a sourcing professional, an age
 for a client, or someone organising their first offsite who has never opened Cvent. All three get
 the same RFP; the difference is how much you explain.
 
-Tools: `mcp__Cvent__resolve_rfp_dates`, `mcp__Cvent__create_draft_rfp`, `mcp__Cvent__update_draft_rfp`, `mcp__Cvent__update_draft_rfp_suppliers`,
-`mcp__Cvent__update_rfp_suppliers`, `mcp__Cvent__create_rfp`; venue turns use the venue
-search skill (`mcp__Cvent__search_venues`, `mcp__Cvent__render_venues`).
+Cvent server tools:
+`mcp__Cvent__resolve_rfp_dates`, `mcp__Cvent__create_draft_rfp`, `mcp__Cvent__update_draft_rfp`, `mcp__Cvent__update_draft_rfp_suppliers`,
+`mcp__Cvent__update_rfp_suppliers`, `mcp__Cvent__create_rfp`; venue turns use the venue search skill (`mcp__Cvent__search_venues`,
+`mcp__Cvent__render_venues`).
 
 Read `references/presentation.md` and `references/values.md` before the first draft reply,
 `references/venues.md` and `references/venue-turn.md` only when venues are involved, `references/extraction.md` only for a file.
@@ -104,10 +105,8 @@ one in the delete list and the new one in the add list, same call. Venues:
 
 ## Step 6. Draft, complete, venues, send
 
-The planner decides one thing on the way: whether to send. Everything before that is done, not
-asked, and the RFP is completed before anyone is pointed at venues. An enterprise planner is never
-nudged toward a shortlist while the request they would send is still missing fields. The draft is
-kept on Cvent's side from the first `mcp__Cvent__create_draft_rfp`, so there is no save step to offer.
+The planner decides one thing: whether to send. All before is done, not asked, and the
+RFP is complete before venues. The draft persists from the first `mcp__Cvent__create_draft_rfp`; no save step.
 
 Never a choice, chip, or button tool: it ends the turn and drops the summary. The next step is
 one bold line of text.
@@ -144,7 +143,7 @@ one?" as an open item; once confirmed, the reply is the send step (single venue 
 **Saving without sending** only when the planner asks ("save it", "not ready to send"):
 `mcp__Cvent__create_rfp`, then Step 7. Never suggested.
 
-"Create it and send it" with no venues: draft, then venues, then send.
+"Create and send it" with no venues: draft, venues, send.
 
 ---
 
@@ -157,9 +156,8 @@ reply is in `references/presentation.md`.
 
 ## Scope
 
-Creates RFPs and manages venues on a draft. Decline the rest in one sentence that says what you
-can do instead: memos, explaining the tooling, standalone venue search (the venue skill's job),
-sending (`send-rfp`), non venue edits after creation (Cvent).
+Creates RFPs and manages venues on a draft. Decline the rest in one sentence saying what you can
+do instead: memos, tooling, standalone search (venue skill), sending (`send-rfp`), later edits (Cvent).
 
 ---
 

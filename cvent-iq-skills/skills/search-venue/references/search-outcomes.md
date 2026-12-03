@@ -6,14 +6,15 @@ a failed or empty search produces no options, and a venue you know of is never p
 search result. Talking about the destination, or about venues you know, is still fine when said as
 your own knowledge.
 
-A failed call carries an error `code`. Match it to an outcome below:
+A failed call carries an error `code`, or, when the input schema rejected the arguments, text
+that starts `Input validation error`. Match it to an outcome below, in order:
 
-| Code                                              | Outcome                                  |
-| ------------------------------------------------- | ---------------------------------------- |
-| `invalid_arguments`, `validation_error`           | Rejected call                            |
-| `upstream_error`                                  | Temporary service failure                |
-| `unauthorized`, `forbidden`, `insufficient_scope` | Access or configuration failure          |
-| `internal_error`, a protocol error, or no code    | Undistinguished failure (last paragraph) |
+| Code or text                                                                       | Outcome                                  |
+| ---------------------------------------------------------------------------------- | ---------------------------------------- |
+| `invalid_arguments`, `validation_error`, or text starting `Input validation error` | Rejected call                            |
+| `upstream_error`                                                                   | Temporary service failure                |
+| `unauthorized`, `forbidden`, `insufficient_scope`                                  | Access or configuration failure          |
+| `internal_error`, a protocol error, or no code                                     | Undistinguished failure (last paragraph) |
 
 ## Broad or weakly differentiated results
 
@@ -36,11 +37,16 @@ they already authorized that flexibility, a new search may use it; state exactly
 
 ## Rejected call
 
-A rejected call did not test the brief. Correct the call once when the error message or the worked
-call in venue-search-call.md makes the fix unambiguous and the correction
-preserves every stated need. If a correction would alter or remove a
-need, explain the unsupported constraint in planner language and ask what may change. Do not expose
-validation details or retry with a weakened brief.
+A rejected call did not test the brief: the options come from the call that completes. It
+searched nothing, so the corrected call is still the turn's one search, and the step is done when a
+call completes or when the matching outcome calls for a reply instead of another call. Read every
+issue the error lists, correct them together, and call again. Keep correcting while the error
+message, the worked call or the filter shapes in venue-search-call.md make each fix unambiguous
+and the correction preserves every stated need; an issue that comes back after its fix had no
+unambiguous fix. Every value still comes from the brief, never from an example. If a correction
+would alter or remove a need, explain the unsupported constraint in planner language and ask what
+may change. Do not expose validation details, report a rejection as zero results, or retry with a
+weakened brief.
 
 ## Temporary service failure
 

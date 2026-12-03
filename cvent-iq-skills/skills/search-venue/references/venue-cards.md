@@ -1,7 +1,7 @@
 # Venue cards
 
-How to fill `render_venues` so the cards answer the planner's brief. Read this before the first
-`render_venues` call in a conversation. The tool's input schema is the contract for every field,
+How to fill `mcp__Cvent__render_venues` so the cards answer the planner's brief. Read this before the first
+`mcp__Cvent__render_venues` call in a conversation. The tool's input schema is the contract for every field,
 prop and allowed value; this file is the judgment the schema cannot carry.
 
 ## Contents
@@ -100,7 +100,7 @@ evidence covers the only need.
 
 ## From the search result to a venue entry
 
-| `search_venues` field | Entry field |
+| `mcp__Cvent__search_venues` field | Entry field |
 |---|---|
 | `venueId`, `name`, `profileUrl` | the same, copied exactly |
 | `heroImage.large`, else `heroImage.original`, else `mainImage.large`, else `mainImage.original` | `imageUrl`, copied exactly; left out when the venue has neither |
@@ -119,6 +119,10 @@ evidence covers the only need.
 The stat keys are examples: you choose them, and the only rule is that every key a `VenueStat`
 binds appears in at least one venue's `stats`. A venue that does not list a figure leaves that key
 out; the card shows the `notListed` label.
+
+Before the call, check every entry against that venue in the search result: `venueId`, `name`,
+`profileUrl` and `imageUrl` each match a value the result holds, character for character. The
+entries are ready when every URL in them appears in the result.
 
 ## Headline and labels
 
@@ -192,10 +196,14 @@ the Row's template.
 
 The cards are the venue list. The reply opens on the headline sentence, carries How I searched when
 there is something to disclose, and closes on the close line from SKILL.md step 7; it repeats no
-venue entry. Two cases the cards handle without changing the options: a venue whose result has no
+venue entry. The cards a successful call shows stay in the conversation, and a later call adds a
+second set beside them, so each reply makes one successful call. Calling again "to change what the
+cards show", as the tool's description puts it, answers the planner's next request: a comparison, a
+reorder, more options. A slip you notice after the call, such as a photo URL the result did not
+hold, goes in How I searched in one clause, and the cards stay as they are. Two cases the cards handle without changing the options: a venue whose result has no
 `heroImage` and no `mainImage` leaves `imageUrl` out, and its card shows the `imageUnavailable`
-label; a rejected `render_venues` call lists every problem as `path: message` with the fix, so
-correct all of them in one new call with the same venues. A photo never removes a venue from the
+label; a rejected `mcp__Cvent__render_venues` call shows no cards and lists every problem as `path: message`
+with the fix, so correct all of them in one new call with the same venues. A photo never removes a venue from the
 list: the result names any venue whose photo will not show, and the reply says so in one clause
 and neither re-searches nor swaps the venue. When the host does not render MCP Apps, or the planner
 says no cards appeared, present the venues in text with the layout in the results style guide.

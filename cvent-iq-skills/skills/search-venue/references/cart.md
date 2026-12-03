@@ -10,6 +10,7 @@ the rules that must never break; this file holds the detail.
 - When to read it
 - What the cart is made of
 - A pick goes to the RFP
+- Event details
 - The cart block
 - Close lines
 
@@ -73,8 +74,8 @@ The cart is this turn's read plus the planner's typed picks, and nothing else:
 
 A pick is a decision, whether or not an RFP draft exists. "Done" or "Attach" after clicking, a
 typed pick ("add 1 and 3", "add the Fairmont"), or both in one message: read the cart, merge the
-typed names, and in the same turn load the create-rfp skill and give it the venue selection:
-every picked venue not yet on the draft, each with its ID, plus the brief. With no draft it
+typed names, and in the same turn load the create-rfp skill and give it the venue selection
+with every picked venue not yet on the draft, each with its ID, plus the brief. With no draft it
 creates one from the brief with the venues in the same call; with a draft it attaches them; once the RFP
 has been created in this conversation, the send-rfp skill takes them and attaches them to it. The
 RFP skill's reply is the whole reply: it reports the venues and what comes next, and nothing from
@@ -83,16 +84,27 @@ this skill precedes or follows it.
 - **Fit note:** when a picked venue is outside the brief's destination, pass one plain line with
   the handoff ("Courtyard by Riverside is in Jersey City, NJ, not New York City."). Test records
   are not commented on.
-- A read that holds nothing new and a message that names no venue gets one line saying every
-  venue in the cart is already on the RFP, then the close line, or the fallback question when no
-  read tool exists.
+- A read that holds nothing new and an "Attach" or "Done" that names no venue gets one line
+  saying every venue in the cart is already on the RFP, then the close line, or the fallback
+  question when no read tool exists. A yes to the RFP skill's send confirmation ("Send", "go
+  ahead") is not a cart turn at all: no read, and the RFP skill sends to the venues it listed.
+  "Send the RFP" right after cards is a cart turn. Never report a read ("Cart has nothing new").
 - A removal ("drop the Hilton", a card clicked out) of a venue already on the RFP is handed over
   the same way, so the RFP skill removes it; the reply is its venue list. A removal of a venue not
   yet on the RFP is this skill's: one line, as The cart block says.
 - Each venue's ID comes from the search results that returned it; when those results are gone
   from the conversation, recover it with the named-property lookup rather than guessing.
+- When no RFP skill is available, say in one clause that the RFP cannot be started from here, keep
+  the cart, and go on.
 - Never make the RFP conditional on more details ("if you share exact dates, I can create an
   RFP"): dates and guest rooms are collected by the RFP.
+
+## Event details
+
+Dates, headcount or guest rooms given after options with no typed pick are RFP input and a cart
+turn: read the cart, then hand the details, with any venues the read holds that are not yet on the
+RFP, to the create-rfp skill as A pick goes to the RFP says. With an empty cart it drafts from the
+details alone and the options stay on screen.
 
 ## The cart block
 
@@ -152,6 +164,13 @@ the first card's.
 
 - **The cart holds venues** (under the cart block, or after a removal): the "Ready for quotes?"
   paragraph in the block above, or its RFP variants.
+- **After an aside** (weather, the area, travel, a general question while options are on screen
+  and nothing has been picked): answer it, then end on the short close, its own paragraph, nothing
+  after it: "**Ready to choose?** Click Add to cart on the venues you want and reply "Done", or
+  reply with their names." ("Attach" when a draft exists). When the answer bears on the RFP (a
+  cold rooftop evening, a need the venues should confirm), one clause before the close offers to
+  add it to the RFP as a note, for example "I can add a request for a heated rooftop or an indoor
+  fallback to your RFP." One offer at most; never a second question.
 - **No cards rendered:** the same bold sentence, then one plain sentence: Reply with their numbers
   or names, for example "add 1 and 3", and (without a draft) I'll start your Cvent RFP with them.
   Typing is the only way to act here, so this close has no click or "both" sentence.

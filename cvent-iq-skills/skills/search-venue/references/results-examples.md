@@ -56,7 +56,7 @@ line.
 **Brief:** "Independent hotels in Denver or Boulder for a 40-person leadership retreat, with a
 patio or rooftop for the group dinner."
 
-**Returned:** `totalVenueHits: 23`; the first three, all with a `BLANK` rating and an
+**Returned:** `totalVenueHits: 23`; three of them, in this order, all with a `BLANK` rating and an
 "Independent / Other" chain:
 
 - Larkspur House: `HOTEL`; Boulder, Colorado; `numberOfMeetingRooms: 5`;
@@ -104,7 +104,7 @@ Patio or rooftop: **creekside patio**. [View on Cvent](https://venues.example/mi
 and I'll start your Cvent RFP with them.
 ```
 
-"Independent" is shared, so it sits in the headline; the types differ, so each identity line shows
+The hotels keep the order the search returned them in. "Independent" is shared, so it sits in the headline; the types differ, so each identity line shows
 its own. The affiliation appears because the brief is about independence. The group dinner makes
 banquet seating a figure the brief calls for, so it is bold; Larkspur House's total meeting space
 is returned but left out, because the brief does not call for it. Tenth Street Hotel's

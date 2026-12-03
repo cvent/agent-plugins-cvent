@@ -7,7 +7,7 @@ guide: the options, more options, a comparison, or an answer about one venue. En
 carry what Cvent has on file for each venue; answers to the planner's questions draw on that and on
 your own knowledge of the venue, as SKILL.md's opening describes.
 
-When the host renders venue cards (`render_venues`, see
+When the host renders venue cards (`mcp__Cvent__render_venues`, see
 [venue-cards.md](venue-cards.md)), the cards carry the entries: the reply is the headline sentence,
 How I searched, and the next step, and the Options layout and Venue entries sections below apply
 only when no cards render. Figures, Fit evidence, Emphasis, Field meanings, Missing information,
@@ -65,7 +65,7 @@ Here are {shown} of {totalVenueHits} {shared venue description} for {the searche
   type, "independent", a city, a rating) is stated in the headline and left out of the entries:
   "Here are 4 of 23 independent boutique hotels in Denver for …". When no venue shown lists a
   rating, How I searched says so once.
-- **Entries:** numbered in provider order, so the planner can pick by number.
+- **Entries:** numbered in the order the search returned them, so the planner can pick by number.
 - **How I searched:** after the entries, the bold label on its own line, then two to four short
   bullets, one fact each, in this order: what the search matched on; the remaining consequential
   interpretations, previously authorized flexibility used, or estimates taken from an RFP; what is
@@ -193,8 +193,10 @@ How I searched label and the cart label are bold. A broad brief has no bold in i
   and square metres ("450 m²") when the planner works in metric, using the returned unit value.
   When only one unit is returned, show that one.
 - **Capacity:** area is not headcount. `seatingCapacity` is banquet seating and `standingCapacity`
-  is reception capacity; neither confirms classroom, theater, or another layout. A meeting-room
-  count alone establishes neither breakout size nor simultaneous availability.
+  is reception capacity; neither confirms classroom, theater, or another layout. `minCapacity` adds
+  up every meeting room, each in its smallest layout: a venue-wide total, not one room's capacity or
+  a minimum group size. A meeting-room count alone establishes neither breakout size nor
+  simultaneous availability.
 - **Distance:** label the unit. Airport distance is distance, not travel time.
 - **Listing text:** `description` and `listingText` are the venue's own copy, not an assessment
   of fit; the How I searched attribution says evidence comes from listings. What you know of the

@@ -8,7 +8,8 @@ repeats results, or loses the planner's cart.
 
 A refinement changes part of the existing brief. Change only what the planner changed and preserve
 all other requirements and preferences. Start a fresh search with the updated inputs and no venue
-exclusions.
+exclusions. A request to compare destinations, or to see each one, is a refinement too: one
+search with the destinations under an OR, as the gotchas in venue-search-call.md show.
 
 If a requested priority can be expressed by the live tool schema only as a constraint or semantic
 preference, offer that as a fresh search. Describe it as a refinement, not as a promise that the
@@ -18,12 +19,10 @@ provider will sort by that priority.
 
 A request such as "show me more" keeps the entire brief unchanged. Run another venue search with
 every input unchanged except the exclusions, which list exactly the venues shown to the planner so
-far—every page, oldest included. Venues the tool returned but the planner never saw stay eligible.
+far—every page, oldest included.
 
-Show five, as SKILL.md step 6 says, and preserve provider order within the new result; show the new
-page as cards with `render_venues`, or, when no cards render, in text numbered from 1. The returned
-total is the number of matches after exclusions, so do not compare it directly with the first
-search's total or describe it as a shrinking catalog.
+Show what it returns, as SKILL.md step 6 says: as cards with `mcp__Cvent__render_venues`, or, when no cards
+render, in text numbered from 1.
 
 If a completed continuation returns no venues, keep the earlier recommendations and explain that
 the current brief has no additional eligible results. Suggest one useful refinement. If the shown
@@ -32,8 +31,8 @@ an exhausted search or silently discard exclusions.
 
 ## Local reordering
 
-Preserve provider order by default. If the planner explicitly asks to reorder the options shown,
-re-render the same venues in the new order with `render_venues`, without a search, and
+Keep the order shown by default. If the planner explicitly asks to reorder the options shown,
+re-render the same venues in the new order with `mcp__Cvent__render_venues`, without a search, and
 state the basis of the ordering without presenting it as a new provider ranking. Order by the
 returned field; where a venue lacks it and you know the figure, use what you know and say so in the
 basis line, as an estimate. The cards still show only returned figures. When neither source gives a
@@ -45,13 +44,13 @@ When the planner names a specific property ("add the Marriott Marquis", "does th
 and it is not among the venues shown, look it up first, so the answer carries Cvent's figures for
 it and the property can join the cart for an RFP; what you know of the property joins the
 assessment once the lookup is back. Search the property's city (the brief's or the RFP draft's
-destination; otherwise ask for it once) with its exact name as the semantic text, adding a brand
-or chain filter only when the name itself contains one, and no other constraints from the
-brief—otherwise a constraint the property fails would read as the property being absent. The
-search ranks by meaning and has no exact name filter.
+destination; otherwise ask for it once) with its exact name as the semantic text and no
+exclusions, adding a brand or chain filter only when the name itself contains one, and no other
+constraints from the brief—otherwise a constraint the property fails would read as the property
+being absent. The search ranks by meaning and has no exact name filter.
 
 It counts as found only when a returned venue's name and city both match. Then show it as one
-card with `render_venues` (that venue alone, or with any close name matches the search returned)
+card with `mcp__Cvent__render_venues` (that venue alone, or with any close name matches the search returned)
 and ask under the cards "Is this the one?", assessing it against the brief from its returned fields
 and what you know of it; when no cards render, use the results style guide's format for a venue
 not shown before. When only a similarly named venue comes back, ask the planner whether that is
