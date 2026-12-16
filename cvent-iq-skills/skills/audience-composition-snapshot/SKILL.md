@@ -14,14 +14,13 @@ Required tools: `find_events`, `get_registration_summary`, `get_segment_registra
 
 ## Handoff intake
 
-When invoked from another insight skill, from the live monitoring skill, or after the user replies yes to its detailed-review line, reuse the event ID, event name, timezones and permission results already in the conversation. Do not call `find_events` again and do not ask which event. Do not repeat metrics already shown; start from what was not covered. Skip the Event status gate. The chart delivery question still applies.
+When invoked from another insight skill, from the live monitoring skill, or after the user replies yes to its detailed-review line, reuse the event ID, event name, timezones and permission results already in the conversation. Do not call `find_events` again and do not ask which event. Do not repeat metrics already shown; start from what was not covered. Skip the Event status gate.
 
 ## Communication contract
 
 - **Before:** Post one line before fetching: "Pulling audience breakdown for
   [event name]..."
 - **During:** No mid-workflow updates needed.
-- **Chart delivery question:** After the data is retrieved and before any results are written, ask how charts should be delivered (see "Ask before rendering" below). This is a standalone message.
 - **After:** Lead with registration type breakdown, then admission items, then
   segments. Add a closing line only if it compares numbers in the returned rows (largest, smallest or share of total).
 
@@ -75,14 +74,14 @@ conversation, and deliver its answer. Do not call `find_events` again.
      Do not expose internal segment definitions or targeting configurations.
      *(Policy guardrail: segment membership counts only, no internal logic.)*
 
-3. **Ask how charts should be delivered.** Once data is back and at least one chart will be rendered (see Chart rendering), follow "Ask before rendering: inline or shareable page" below. With an interactive choice prompt, wait for the answer; without one, write the answer first and ask at the end.
+3. **Charts (optional).** Write the table or text answer first. Add charts after it only if your client can draw them inline (see "Tables first, charts when the client can draw them" below); never ask how charts should be delivered.
 
 4. **Synthesize in plain language.** Lead with the direct answer. State counts
    and percentages. Add one sentence on a notable pattern only if it is a plain comparison of numbers in the returned rows (largest, smallest, share of total); otherwise leave it out. Do not comment on event type, session type, what is missing, or what a tool omits.
    *(Capability guardrail: if `MANAGE_AGENDA_AND_FEES` returns an access error,
    stop and tell the user which permission is missing.)*
 
-5. **Render charts** per the Chart rendering section, using the confirmed delivery method.
+5. **Add charts** per the Chart rendering section, only if your client can draw them inline.
 
 6. **Offer one follow-up.** E.g., "Want me to pull the registration trend to
    see if the mix has shifted over time?" or "I can show you session sign-ups
@@ -96,24 +95,23 @@ conversation, and deliver its answer. Do not call `find_events` again.
 - Segments: count + percentage, sorted by count descending
 - Table column order for multi-row output: Name | Count | % of Total
 
-### Ask before rendering: inline or shareable page (mandatory, every run)
+### Tables first, charts when the client can draw them
 
-Whenever the response will include at least one chart, you MUST ask the user how to deliver the charts before writing any results. This applies on every run of this skill, including repeat runs in the same session. Never reuse an earlier answer without asking again.
+Every answer includes the numbers as a table or text. This is always required
+and never depends on chart support.
 
-1. Retrieve the data first. With an interactive choice prompt available, ask before writing the narrative, tables or charts. Without one, write the direct answer and findings first (text and tables), then ask; charts come after the reply.
-2. Ask using your client's interactive choice prompt if available, as its own standalone message. Question: "How do you want the charts delivered?" Options: "Shareable page (Recommended)" (a published page you can revisit and share) and "Inline in chat" (rendered in the conversation, no shareable link). If the user already chose a method earlier in this session, list that choice first and mark it "(Recommended)" instead.
-3. Never bury the question inside a follow-up offer. If no interactive choice prompt is available, do not stop: deliver the direct answer and findings as text first, then ask the chart delivery question as a short standalone message at the end. If the user does not answer in the same turn, apply point 5 (default to a shareable page; if none can be published, deliver the data as a table).
-4. After the answer, deliver the results and render every chart with the chosen method.
-5. If the user has no preference ("you decide", "whatever is easiest"), default to a shareable page.
-6. No question is needed when no chart will be rendered (user asked for text or tables only, or the single-category rule below skips every chart).
+Charts are an optional addition. If your client can draw a chart inline in the
+conversation, add the charts described below after the table or text. If it
+cannot, the table is the complete answer: do not ask the user how charts should
+be delivered, do not publish a page or file, do not write chart code for the
+user to run, and do not mention that charts are unavailable.
 
-### Chart rendering
+- Use only your client's own built-in way to draw a chart inline. Do not assume
+  or name a specific chart tool.
+- Never describe what a chart would look like in place of drawing one.
+- Skip charts when the user asks for text or tables only.
 
-- **Inline in chat:** render using your client's built-in chart or visualization capability.
-- **Shareable page:** publish a hosted page, document or equivalent shareable output. Read `references/chartjs.md` first and use its exact `<script>` tag, SRI hash, and responsive container boilerplate; do not modify the `src` or `integrity` attributes. Wrap every canvas in its own div with an explicit height and `position:relative`, set `maintainAspectRatio: false`, and visually check the rendered result before saying it published.
-- Never embed chart code in a markdown code block, substitute an image, or describe a chart instead of rendering it.
-
-Charts to render after the audience mix is delivered:
+When the client can draw charts inline, add these after the audience mix is delivered:
 
 - Registration type distribution (donut), titled "Registration Type, [event name]".
 - Admission item distribution (donut) when admission item data is present.
@@ -128,7 +126,6 @@ Each slice is labeled with name and percentage, with a legend. If the user has a
 - Resolution: `find_events` returns one match: Austin Summit 2026
 - Tool calls: `get_registration_summary`,
   `get_segment_registrant_summary` in parallel
-- Chart delivery question asked as a standalone message; user picks a method.
 - Output: "312 registered. By type: 180 customers (58%), 120 prospects (38%),
   12 staff (4%). Top admission item: Full Conference Pass, 245 registrations
   (96% of capacity). By segment: Enterprise 162 (52%), Mid-Market 97 (31%),
@@ -168,7 +165,7 @@ account settings such as time zones, unless a tool result or the user said so.
 Never tell the user the connection dropped, expired, disconnected, timed out
 or is not authorized, and never say a tool is unavailable, unless a tool call
 you made in this turn returned that error. A tool missing from your list is not
-an error: find it with ToolSearch and call it. If a call fails, say "I couldn't
+an error: load it with your client's tool-loading mechanism if it has one, then call it. If a call fails, say "I couldn't
 reach the Cvent data right now" and nothing more about why. Do not state how a
 figure is computed or what it includes or excludes (for example refunds, taxes,
 fees or cancelled registrations) unless a tool result says so. When a tool

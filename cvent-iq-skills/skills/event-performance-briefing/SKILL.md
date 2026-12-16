@@ -13,16 +13,16 @@ breakdown), and session highlights, without opening multiple reports.
 It is the default for completed events. For ongoing events, the live monitoring
 skill answers first (see "Event status gate").
 
-> **Interface note:** Wherever this skill asks the user to choose (event disambiguation, chart delivery), use your client's interactive choice prompt if it has one. Otherwise present the options as a numbered list in a standalone message and wait for the reply before proceeding.
+> **Interface note:** Wherever this skill asks the user to choose (for example event disambiguation), use your client's interactive choice prompt if it has one. Otherwise present the options as a numbered list in a standalone message and wait for the reply before proceeding.
 
 ## Handoff intake
 
-When invoked from another insight skill, from the live monitoring skill, or after the user replies yes to its detailed-review line, reuse the event ID, event name, timezones and permission results already in the conversation. Do not call `find_events` again and do not ask which event. Do not repeat metrics already shown; start from what was not covered. Skip the Event status gate. The chart delivery question still applies.
+When invoked from another insight skill, from the live monitoring skill, or after the user replies yes to its detailed-review line, reuse the event ID, event name, timezones and permission results already in the conversation. Do not call `find_events` again and do not ask which event. Do not repeat metrics already shown; start from what was not covered. Skip the Event status gate.
 
 ## MCP connection check
 
 Cvent tools are loaded on demand. If a Cvent tool is not in your tool list,
-find it with ToolSearch and call it; you cannot judge whether the connection
+load it with your client's tool-loading mechanism if it has one, then call it; you cannot judge whether the connection
 works without making a call, so never decide it is down before a call has
 failed. If a tool call you made returns a connection error, authentication
 failure, or no response at all (as distinct from an empty dataset), stop
@@ -41,25 +41,22 @@ to the user.
 
 Some words have two meanings in Cvent. When the question contains one of the words below and the user has not said which meaning they intend, your first reply is only a clarifying question: call no data tool, give no figures, and wait for the answer. Then continue from that answer. Ask one short question that offers both options. If the user already said which they mean, do not ask again.
 
-- "attendance" with no other context: ask whether they mean the overall event check-in rate or session attendance.
+- "attendance" with no other context: ask whether they mean the overall event check-in rate (arrival at the event) or recorded session attendance (who showed up to sessions, including per day).
 
 ## Instruction Compliance
 
 This skill requires exact adherence to these instructions. You must not:
 - Make judgment calls about what to include or exclude from the output
 - Substitute one tool for another
-- Skip chart rendering because you think a table is sufficient
 - Deviate from the output template or section order
-- Render charts as code blocks, images, or descriptions instead of a real rendered visual (inline or shareable page)
-- Skip asking the user, on every run that will render a chart, whether they want charts inline in the chat or as a shareable page (before the results when an interactive choice prompt exists; after the text answer when it does not)
-- Put the chart delivery question inside a follow-up offer, or let it replace the answer
+- Leave out the table or text summary of the numbers because a chart is included
 
 If instructions conflict with what seems reasonable in context, follow
 the instructions exactly and note any gap in the follow-up offer.
 
 ## Golden Rule
 
-Do not decide "a table is good enough instead of a chart."
+Do not decide to leave out the table because a chart is shown.
 Do not decide "this section isn't needed for this user."
 Do not decide "the user probably wants X instead of what the skill says."
 
@@ -74,7 +71,6 @@ tool failures must be reported, not silently absorbed.
 - **During:** For full briefings, after the first wave of tool calls completes:
   "Registration and check-in data ready — pulling session and audience
   breakdown..." (skip if results arrive quickly)
-- **Chart delivery question:** After data is retrieved and before any results are written, ask how charts should be delivered (see "Ask before rendering"). Standalone message, every run that will render a chart. Brief mode (VP call) renders no charts, so it needs no question.
 - **After:** Deliver a structured narrative. Open with one sentence on overall
   status. Close with one actionable line only if it follows directly from the returned numbers.
 
@@ -129,7 +125,9 @@ Use this table to resolve alternate user phrasings to the correct Cvent object b
 | Capacity | Capacity | Max attendees, seat limit | The maximum registrants allowed for an event or admission item. |
 | Pacing | Pacing | Registration pacing, trend | How registration volume is tracking over time, typically vs. a prior event or expected target. Queried via `get_registration_over_time`. |
 | Check-In | Check-in | Badge scan, arrival scan | Confirmation of physical arrival at the event. Queried via `get_checkin_over_time`. |
-| Check-In Rate | Attendance rate | Show rate | The percentage of registered attendees who checked in. |
+| Check-In Rate | Check-in rate | Show rate | The percentage of registered attendees who checked in at the event. This is arrival, not session attendance; do not call it "attendance rate". |
+| Session Attendance | Recorded attendance | Who showed up to sessions, turnout | Deduplicated attendees per session, in person plus virtual, from `list_session_attendance_summaries`; per-day attendees from `list_event_day_attendances`. Separate from check-in and from registrations. |
+| Protected attendee | Hidden for privacy | Privacy-protected attendee | Reported by the attendance tools as `protectedAttendeeCount`. Show as "hidden for privacy"; never drop silently. |
 | No-Show Rate | No-show rate | Attrition rate | The percentage of registered attendees who did not check in. |
 | Revenue | Revenue | Income, gross revenue | Total payments collected for an event. Queried via `get_revenue_summary` as high-level totals only — no transaction detail. |
 | Session | Session | Breakout, workshop, seminar | A scheduled activity within the event. Fill rates and registration counts queried via `get_registration_summary ` with breakdownBy "Session". Engagement signals (chat, polls, watch time, document downloads) queried via `list_session_engagement` — requires `FEATURE_ATTENDEE_HUB` permission; degrades gracefully if absent.|
@@ -141,7 +139,7 @@ Use this table to resolve alternate user phrasings to the correct Cvent object b
 | Abandoned Registration | Abandoned registration | Incomplete registration, dropped registration | A registration started but not submitted. Queried via `get_abandoned_registration_summary` for aggregate counts and counts by registration page; when asked which pages people abandoned on, rank the pages the tool returns by abandon count, highest first, with the counts and the total. Individual abandoned records are not available. |
 
 **Disambiguation rules:**
-- If the user says "attendance" without context, confirm whether they mean overall event check-in rate or session-level attendance — these are separate metrics in Cvent. If they say "revenue," confirm they want high-level totals (available here) and not transaction-level detail (not supported).
+- If the user says "attendance" without context, confirm whether they mean overall event check-in rate, session-level recorded attendance or per-day attendance for a multi-day event — these are separate metrics in Cvent. If the question is clearly "how many attended day 2", answer with `list_event_day_attendances` and keep check-in separate. If they say "revenue," confirm they want high-level totals (available here) and not transaction-level detail (not supported).
 - If the user says "guests," confirm what they mean before querying. In Cvent, "guest" has two distinct meanings: (1) a common synonym for any registrant or attendee, and (2) a Guest Registration — a secondary registrant (a +1 or companion) added by a primary registrant. Ask: "By 'guests,' do you mean all registrants, or specifically the companions that primary registrants brought with them?" Registration totals in this briefing include guest registrations by default — flag this if the user is asking for a count that should exclude them.
 - Cvent's official definition of "Attendee" is broader than "Registrant" alone: it can also cover an invitee who hasn't yet completed registration. This skill treats Attendee = Registrant for query resolution, which is correct for reporting purposes, but if a user's question implies invitee-level activity (e.g., "how many attendees have we reached out to"), confirm they mean registrants before running registration-based tools.
 
@@ -161,6 +159,8 @@ Use this table to resolve alternate user phrasings to the correct Cvent object b
 - `get_registration_summary` breakdownBy: "Registration Type", "Admission Item" or "Session"
 - `get_revenue_summary`
 - `list_session_engagement`
+- `list_session_attendance_summaries` (recorded turnout per session, for the Sessions section)
+- `list_event_day_attendances` (ONLY when the event spans more than one day)
 - `get_segment_registrant_summary`
 - `get_budget_summary` — ONLY if the user explicitly asks about ROI or profitability; do not call for general briefings
 
@@ -169,7 +169,7 @@ Use this table to resolve alternate user phrasings to the correct Cvent object b
 - `get_registration_over_time`
 - `get_registration_summary` breakdownBy: "Registration Type", "Admission Item" or "Session"
 - `get_segment_registrant_summary`
-- Skip: `get_checkin_over_time`, `list_session_engagement`
+- Skip: `get_checkin_over_time`, `list_session_engagement`, `list_session_attendance_summaries`, `list_event_day_attendances`
 
 If any tool returns a connection error or authentication failure, STOP and surface the MCP connection error message (except the `find_events` exception above).
 If a tool returns a permission or access error (not a connection failure), degrade gracefully per the Guardrails section and continue.
@@ -197,8 +197,10 @@ If a tool returns a permission or access error (not a connection failure), degra
      `get_registration_over_time`, `get_checkin_over_time`,
      `get_registration_summary` breakdownBy: "Registration Type", "Admission Item" or "Session",
      `get_revenue_summary`,
-     `list_session_engagement`, and
-     `get_segment_registrant_summary` in parallel. If the user explicitly
+     `list_session_engagement`,
+     `list_session_attendance_summaries`, and
+     `get_segment_registrant_summary` in parallel (plus
+     `list_event_day_attendances` when the event spans more than one day). If the user explicitly
      asks about ROI or event profitability, also call `get_budget_summary`
      alongside `get_revenue_summary` to compute revenue minus spend —
      do not call `get_budget_summary` for general briefings.
@@ -208,7 +210,8 @@ If a tool returns a permission or access error (not a connection failure), degra
      `get_registration_summary` breakdownBy: "Registration Type", "Admission Item" or "Session", and
      `get_segment_registrant_summary` in parallel. Skip
      `get_checkin_over_time` (no check-ins yet), session tools (sessions
-     have not run), and `list_session_engagement` (no engagement data).
+     have not run), `list_session_engagement` (no engagement data), and both
+     attendance tools (nothing recorded yet).
 
    If `get_revenue_summary` returns no data or an access error, deliver the
    rest of the briefing and note the gap — do not hard-stop. If
@@ -224,7 +227,7 @@ If a tool returns a permission or access error (not a connection failure), degra
    to expand. If the user asks for a full recap, deliver the complete structure
    in Step 5.
 
-4. **Chart delivery gate.** If the briefing will include any chart (any full or pre-event briefing that is not in brief mode and not text-only), follow "Ask before rendering: inline or shareable page" below now, before writing any results. If an interactive choice prompt is available, wait for the answer. If not, do not stall: write the direct answer and findings as text, then ask the chart question at the end (see point 3 of that section). Skip this gate only in brief mode (VP call) or when the user asked for text or tables only.
+4. **Charts (optional).** Write the table or text answer first. Add charts after it only if your client can draw them inline (see "Tables first, charts when the client can draw them" below); never ask how charts should be delivered.
 
 5. **Synthesize in narrative form.** Structure as a briefing, not a data dump.
    Use the `get_registration_summary` breakdownBy: "Registration Type", "Admission Item" or "Session" result from Step 2 along with results
@@ -248,7 +251,12 @@ If a tool returns a permission or access error (not a connection failure), degra
      from `get_checkin_over_time`; check-in method breakdown by product from
      `get_checkin_method_summary_by_product` if the user asks how attendees
      checked in. Note: check-in tracks physical arrival at the event; session
-     attendance is a separate metric available in the session performance tool.
+     attendance is a separate recorded-attendance metric. Show them as two
+     separate figures and never call the check-in rate "attendance rate".
+   - **Per-day attendance** (multi-day events only): from
+     `list_event_day_attendances`, one line per `date` in the event's
+     `timezone`, beside the check-in rate, e.g. "20 Nov: 49 attended". Omit for
+     single-day events.
      When the user names methods of their own (kiosk, mobile, manual, app),
      answer with the labels the tool returned and say plainly which of the
      named methods have no check-ins, rather than mapping their words onto
@@ -260,8 +268,13 @@ If a tool returns a permission or access error (not a connection failure), degra
      or an access error, omit the segment sub-section and note: "Segment data
      wasn't available for this event." Do not offer to hand off to another tool —
      all audience data is surfaced here natively.
-   - **Sessions:** top 3 by fill rate from `get_registration_summary` with breakdownBy "Session";
-     note any critically low-fill sessions. If `list_session_engagement`
+   - **Sessions:** top 3 by fill rate from `get_registration_summary` with breakdownBy "Session",
+     each with recorded turnout from `list_session_attendance_summaries` beside
+     the fill rate, e.g. "Keynote: 97% fill, 412 attended (380 in person, 32
+     online)". Ranking stays by fill rate; turnout does not change it. Add
+     "N hidden for privacy" when `protectedAttendeeCount` is above 0. If
+     capacity is not set, see the capacity guardrail.
+     Note any critically low-fill sessions. If `list_session_engagement`
      returned data, add one engagement signal per top session — e.g., average
      watch time, poll participation rate, or chat activity — to indicate which
      sessions held attention, not just filled seats. Present as: "Keynote: 97%
@@ -272,7 +285,7 @@ If a tool returns a permission or access error (not a connection failure), degra
    - **Close:** one sentence — anything the user should act on or flag to
      stakeholders.
 
-6. **Render charts** per the Chart rendering section, using the confirmed delivery method.
+6. **Add charts** per the Chart rendering section, only if your client can draw them inline.
 
 7. **Offer one follow-up** matched to the user's likely next step. For example:
    "For the full session breakdown — fill rates, attendance, and engagement
@@ -299,7 +312,7 @@ account settings such as time zones, unless a tool result or the user said so.
 Never tell the user the connection dropped, expired, disconnected, timed out
 or is not authorized, and never say a tool is unavailable, unless a tool call
 you made in this turn returned that error. A tool missing from your list is not
-an error: find it with ToolSearch and call it. If a call fails, say "I couldn't
+an error: load it with your client's tool-loading mechanism if it has one, then call it. If a call fails, say "I couldn't
 reach the Cvent data right now" and nothing more about why. Do not state how a
 figure is computed or what it includes or excludes (for example refunds, taxes,
 fees or cancelled registrations) unless a tool result says so. When a tool
@@ -362,6 +375,45 @@ permission." If `get_revenue_summary` returned no data but
 note which component is missing. Never estimate either component or fabricate a
 net figure.
 
+**Attendance data — Privacy and empty results.** Each attendance result
+carries `protectedAttendeeCount`, the attendees hidden for privacy; they are left
+out of every other count. Show it as its own line ("N hidden for privacy"), never
+fold it into the other counts and never report it as "did not attend". An empty
+`results` list (the tool adds a `suggestedNextStep`) means no attendance has been
+recorded yet, not that zero people attended: say "No session attendance has been
+recorded for this event yet." If an attendance tool fails, returns an access or
+scope error, or is empty, deliver the rest of the answer using the registrant
+figures, say recorded attendance wasn't available, and do not hard-stop. When a
+tool returns `nextCursor`, call it again with the same `eventId` and the cursor
+unchanged whenever you need the full list; do not tell the user about page
+sizes. Sessions that share a name come back as separate rows; keep them
+separate. Explain what a figure includes only by relaying the tool's own
+`methodologyNote`.
+
+**Field names — check-in is not attendance.** In the event-level
+`get_registration_summary` result, `attendanceCount` and `rates.attendance` are
+event check-ins (participants who checked in). Quote them as "checked in" and
+"check-in rate", never as attendance or an attendance rate, and keep them apart
+from the recorded attendance in `list_session_attendance_summaries` and
+`list_event_day_attendances`. The `noShow` figures there are registrants who did
+not check in, not people who skipped sessions.
+
+**Attendance data — No event total from sessions.** One person can attend
+several sessions, so never add attendance across sessions into an event total.
+Use per-session figures from `list_session_attendance_summaries` and per-day
+figures from `list_event_day_attendances` only. The per-day tool returns dates in
+the event's `timezone`, defaults to a window around the event and omits days with
+no attendance; if it is empty while session attendance exists, say per-day
+figures aren't available instead of inferring them.
+
+**Capacity not set.** If a session's capacity is 0 or missing, or the
+registration-by-session tool fails, show no fill rate (never "0%" and never a
+divide by zero). Show the sessions by recorded attendance instead and say so.
+
+**Attendee-level attendance — Scope.** This briefing reports aggregates only.
+For a named person's session attendance, say so in one sentence and point to the
+attendee management skill; call no attendance tool.
+
 **Engagement permission — Capability.** `list_session_engagement`
 requires `FEATURE_ATTENDEE_HUB`. If it returns no data or an access error,
 deliver session fill rates from `get_registration_summary` with breakdownBy "Session" only.
@@ -420,55 +472,27 @@ events doing?", and "Compare all events where region = EMEA".
 - Revenue goal: percentage attainment if goal is in the response
   ("$48,500 of $60,000 goal — 81% attained")
 - Dates: "October 14, 2026"
-- Session highlights: top 3 only by fill rate; append "and N more sessions
+- Session highlights: top 3 only by fill rate, with recorded turnout beside each when available; append "and N more sessions
   available — ask for the full list" if relevant
 - Brief mode (VP call): 1 sentence + 3 bullet points max, no nested sub-bullets, no paragraphs after the bullets, under 500 characters in total
 
-### Ask before rendering: inline or shareable page (mandatory, every run)
+### Tables first, charts when the client can draw them
 
-Whenever the response will include at least one chart, you MUST ask the user how to deliver the charts before writing any results. This applies on every run of this skill, including repeat runs in the same session. Never reuse an earlier answer without asking again.
+Every answer includes the numbers as a table or text. This is always required
+and never depends on chart support.
 
-1. Retrieve the data first. With an interactive choice prompt available, ask before writing the narrative, tables or charts. Without one, write the direct answer and findings first (text and tables), then ask; charts come after the reply.
-2. Ask using your client's interactive choice prompt if available, as its own standalone message. Question: "How do you want the charts delivered?" Options: "Shareable page (Recommended)" (a published page you can revisit and share) and "Inline in chat" (rendered in the conversation, no shareable link). If the user already chose a method earlier in this session, list that choice first and mark it "(Recommended)" instead.
-3. Never bury the question inside a follow-up offer. If no interactive choice prompt is available, do not stop: deliver the direct answer and findings as text first, then ask the chart delivery question as a short standalone message at the end. If the user does not answer in the same turn, apply point 5 (default to a shareable page; if none can be published, deliver the data as a table).
-4. After the answer, deliver the results and render every chart with the chosen method.
-5. If the user has no preference ("you decide", "whatever is easiest"), default to a shareable page, consistent with the stakeholder-sharing needs of event performance briefings.
-6. No question is needed when no chart will be rendered (brief mode, or the user asked for text or tables only).
+Charts are an optional addition. If your client can draw a chart inline in the
+conversation, add the charts described below after the table or text. If it
+cannot, the table is the complete answer: do not ask the user how charts should
+be delivered, do not publish a page or file, do not write chart code for the
+user to run, and do not mention that charts are unavailable.
 
-- **Inline in chat:** render using your client's built-in chart or visualization capability so the
-  chart appears directly in the conversation with no separate shareable link.
-- **Shareable page:** publish a hosted page, document or equivalent shareable output, per the Chart rendering
-  section below — produces a shareable, revisitable page.
+- Use only your client's own built-in way to draw a chart inline. Do not assume
+  or name a specific chart tool.
+- Never describe what a chart would look like in place of drawing one.
+- Skip charts when the user asks for text or tables only or when operating in brief mode (VP call).
 
-### Chart rendering (NON-NEGOTIABLE)
-
-REQUIRED: Publish all charts using the delivery method confirmed with the user
-above — inline via your client's built-in chart or visualization capability, or a shareable page.
-- Do NOT embed Chart.js code in a markdown code block.
-- Do NOT produce a PNG or image as a substitute.
-- Do NOT provide code for the user to run themselves.
-- Do NOT describe what the chart would look like instead of rendering it.
-- CONSEQUENCE: Do not deliver the skill output until all required charts are rendered via the confirmed method.
-
-If the confirmed method is a shareable page and no way to publish one is available in
-this session, STOP and state:
-"Chart rendering requires a way to publish a shareable page, which isn't available in this
-session. I can deliver the data as a table instead — want me to proceed that way?"
-
-The Chart.js loading instructions below apply to the shareable page path only. For
-the inline path, follow your client's chart guidance for its built-in visualization capability.
-
-**Charts & Visualizations.** When generating HTML that includes charts or data visualizations, read `references/chartjs.md` first and follow its exact `<script>` tag, SRI hash, and responsive container boilerplate. Do not modify the `src` or `integrity` attributes, and do not load Chart.js or any other library from any other source. Before telling the user a chart was published, confirm the page's HTML contains the exact script tag (including `integrity`) from `references/chartjs.md`.
-
-**Canvas sizing (required for every chart).** A blank canvas is not always a load failure — it is just as often a CSS sizing bug that leaves Chart.js with zero usable height, and it fails silently with no console error either way. `responsive: true` (the default) makes Chart.js watch its canvas's parent element and resize to fill it; inside a flex or CSS grid container, that parent's height is frequently `auto`, so the observed height can collapse to 0 and the chart renders invisibly even though the script loaded and the chart object was created. Avoid this on every chart, not just when something looks wrong:
-- Wrap every `<canvas>` in its own `<div>` with an explicit CSS height (e.g. `height:220px`) and `position:relative`. Never place a `<canvas>` as a direct child of a `flex` or `grid` container, and never rely on an HTML `height` attribute on the canvas itself as the only sizing.
-- Pass `maintainAspectRatio: false` in every chart's `options` alongside `responsive: true`, so the chart fills that fixed-height wrapper instead of computing its own aspect ratio.
-- Before telling the user charts were published, do one visual sanity check of the rendered page (a screenshot, or your client's own preview where available) rather than only confirming the script tag is present — a correct script tag does not guarantee a correctly sized canvas.
-
-Skip charts only when the user explicitly requests text or table output only,
-or when operating in brief mode (VP call). Do not make this judgment call yourself.
-
-**Line charts — over-time data.** Always render a line chart for any data
+**Line charts — over-time data.** When the client can draw charts inline, include a line chart for any data
 returned by `get_registration_over_time` or `get_checkin_over_time`.
 The x-axis is date or time period; the y-axis is cumulative or daily count.
 When both registration and check-in over-time data are present in a full
@@ -479,7 +503,7 @@ same chart with a legend. Label the x-axis with readable date intervals; do not
 crowd every data point. Never substitute a bar chart for a line chart for
 over-time data unless the user explicitly requests it.
 
-**Donut charts — audience breakdown data.** Always render a donut chart for
+**Donut charts — audience breakdown data.** When the client can draw charts inline, include a donut chart for
 registration type distribution after delivering the audience mix section. If
 admission item data is also present, render a second donut chart for admission
 item distribution. If segment data is also present, render a third donut chart
@@ -512,12 +536,14 @@ In brief mode (VP call), omit charts unless the user explicitly asks for them.
       second to determine briefing path
 - [ ] Called all required tools for the correct path (full briefing or pre-event)
 - [ ] Did NOT fabricate any count, rate, or metric
+- [ ] Session turnout comes from `list_session_attendance_summaries`; check-in rate and attendance are separate figures and check-in is never called "attendance rate"
+- [ ] Called `list_event_day_attendances` only for multi-day events; never added attendance across sessions into an event total
+- [ ] Showed "hidden for privacy" when `protectedAttendeeCount` > 0; no fill rate when capacity is 0; no attendee-level attendance tool called
 - [ ] Waitlisted registrants are NOT included in any count
 - [ ] Revenue is presented as high-level totals only — no transaction detail
-- [ ] Asked the user (inline vs. shareable page) in a standalone message on this run whenever a chart was to be rendered (before the results with an interactive prompt; after the text answer without one)
-- [ ] Published line chart(s) via the confirmed delivery method for any over-time data
-- [ ] Published donut chart(s) (or the bar-chart substitution) via the confirmed delivery method for audience breakdowns
-- [ ] Every chart's canvas sits in its own fixed-height wrapper with `maintainAspectRatio: false`, and was visually checked to actually render before telling the user it published
+- [ ] Included the numbers as a table or text (charts are an optional extra, never a replacement)
+- [ ] If the client can draw charts inline, added line chart(s) for any over-time data
+- [ ] If the client can draw charts inline, added donut chart(s) (or the bar-chart substitution) for audience breakdowns
 - [ ] Offered exactly one follow-up matched to what was not yet shown
 - [ ] Output did NOT skip any section without stating why
 
@@ -536,7 +562,6 @@ DO NOT deliver output until all applicable boxes are checked.
   `get_revenue_summary`,
   `list_session_engagement`, and
   `get_segment_registrant_summary` in parallel
-- Chart delivery question asked as a standalone message after the data is back; user picks a method.
 - Output: "Chicago Summit 2026 wrapped strong. 387 of 400 registered (97% fill),
   with a 91% check-in rate on event day. Registration revenue: $48,500 received
   (81% of $60,000 goal). Registration pace ran 12% ahead of last year. Audience:
@@ -545,8 +570,15 @@ DO NOT deliver output until all applicable boxes are checked.
   (84%). Want me to pull the full session breakdown?"
   Followed by a line chart of registration over time, a line chart of check-in
   over time, a donut chart of registration type distribution, and a donut chart
-  of audience segment distribution — all published via the delivery method the
-  user confirmed, each canvas in its own fixed-height wrapper.
+  of audience segment distribution (when the client can draw charts inline).
+
+**Multi-day event with recorded attendance (completed event)**
+- Input: "How did the Chicago summit go?" (3-day event)
+- Tool calls: as in the happy path, plus `list_session_attendance_summaries`
+  and `list_event_day_attendances`
+- Output adds: "Per day: 20 Nov 310 attended, 21 Nov 288, 22 Nov 241. Keynote:
+  97% fill, 412 attended (380 in person, 32 online). 6 hidden for privacy."
+  The 91% check-in rate is stated separately as arrival at the event.
 
 **Ongoing event — live first, then detail**
 - Input: "How is the Austin Summit doing?" (event in progress)
@@ -586,7 +618,7 @@ DO NOT deliver output until all applicable boxes are checked.
 
 **Brief mode — VP call**
 - Input: "My VP is calling in 5 minutes — where do we stand on the Austin Summit?"
-- Required behavior: Lead with one sentence, then 3 bullets max. Omit charts. No chart delivery question is needed.
+- Required behavior: Lead with one sentence, then 3 bullets max. Omit charts.
 - Output: "Austin Summit is tracking well — 78% full with 3 weeks to go.
   • 312 of 400 registered, pace running 15% ahead of last year
   • $38,200 received so far (64% of $60,000 goal)
@@ -605,12 +637,3 @@ DO NOT deliver output until all applicable boxes are checked.
 - Required behavior: Deliver all other sections normally. In the Audience
   section, omit the segment sub-section and note: "Segment data wasn't available
   for this event." Do not offer to hand off to another tool.
-
-**Chart published but blank (canvas sizing bug)**
-- Symptom: the page link renders and the script tag for Chart.js matches
-  `references/chartjs.md`, but a chart canvas is blank or invisible.
-- Cause: the canvas's parent is a flex/grid container with no explicit height,
-  so the responsive resize collapsed it to 0, not a failed script load.
-- Required behavior: wrap the canvas in its own fixed-height `position:relative`
-  div, add `maintainAspectRatio: false` to that chart's options, and republish
-  to the same page URL before telling the user it's fixed.

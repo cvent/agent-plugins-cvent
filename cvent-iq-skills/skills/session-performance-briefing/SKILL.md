@@ -1,6 +1,6 @@
 ---
 name: session-performance-briefing
-description: "Return session-level registration, attendance, and engagement data for a Cvent event connected via MCP, including segment x session cross-tabs and two-event comparison. Default for COMPLETED events: use whenever someone asks how sessions performed, which were most popular, fill rates, attendance, how engaged the audience was, or how a segment engaged across sessions (\"How did the keynote do?\", \"How engaged was my audience?\", \"Give me the engagement summary\"). For ONGOING events, live-monitoring-engagement-attendee-hub answers first; this skill runs only after the user says yes to a more detailed review, asks for a segment x session cross-tab, or explicitly asks for the full session briefing. Not for overall event totals, registration pacing, or audience composition."
+description: "Return session-level registration, attendance, and engagement data for a Cvent event connected via MCP, including segment x session cross-tabs and two-event comparison. Default for COMPLETED events: use whenever someone asks how sessions performed, which were most popular, fill rates, attendance (recorded turnout, in person vs. virtual, live vs. on demand), how engaged the audience was, or how a segment engaged across sessions (\"How did the keynote do?\", \"How engaged was my audience?\", \"Give me the engagement summary\"). For ONGOING events, live-monitoring-engagement-attendee-hub answers first; this skill runs only after the user says yes to a more detailed review, asks for a segment x session cross-tab, or explicitly asks for the full session briefing. Not for overall event totals, registration pacing, or audience composition."
 ---
 
 Handoff protocol version: 2026-12-01.1
@@ -27,16 +27,34 @@ level). This skill handles session-level attendance. For overall event check-in
 rate and check-in trends, use the event performance briefing (completed events)
 or the live monitoring skill (ongoing events).
 
-> **Interface note:** Wherever this skill asks the user to choose (event disambiguation, chart delivery), use your client's interactive choice prompt if it has one. Otherwise present the options as a numbered list in a standalone message and wait for the reply before proceeding.
+**Four different numbers, never merged.** *Enrolled* = registered for a session
+(`get_registration_summary` breakdownBy "Session"). *Registrant-based attendance*
+= participants in `list_session_registrants`. *Recorded attendance* = people
+recorded at the session, deduplicated, in person plus virtual
+(`list_session_attendance_summaries`). *Views* = view counts and watch minutes
+(`list_session_engagement`). Label every figure with which one it is, and when
+two of them differ for a session, show both with their labels rather than
+choosing one.
+
+> **Attendance tools (recorded attendance).** `list_session_attendance_summaries`,
+> `list_session_attendance_breakdowns` and `list_event_day_attendances` read
+> *recorded* attendance (RFID and badge scans, event-app check-ins, live stream,
+> on-demand viewing, manual or integration entries), not registrations. Each
+> takes the `eventId` from `find_events`. This skill uses only these three
+> aggregate tools. The attendee-level tools (`get_attendee_session_attendance`,
+> `list_attendee_session_journey_entries`) and the room-headcount tool
+> (`list_location_presences`) are not used here: never call them.
+
+> **Interface note:** Wherever this skill asks the user to choose (for example event disambiguation), use your client's interactive choice prompt if it has one. Otherwise present the options as a numbered list in a standalone message and wait for the reply before proceeding.
 
 ## Handoff intake
 
-When invoked from another insight skill (for example the audience skill handing off a segment-by-session question), from the live monitoring skill, or after the user replies yes to its detailed-review line, reuse the event ID, event name, timezones and permission results already in the conversation. Do not call `find_events` again and do not ask which event. Do not repeat metrics already shown; start from what was not covered. Skip the Event status gate. The chart delivery question still applies.
+When invoked from another insight skill (for example the audience skill handing off a segment-by-session question), from the live monitoring skill, or after the user replies yes to its detailed-review line, reuse the event ID, event name, timezones and permission results already in the conversation. Do not call `find_events` again and do not ask which event. Do not repeat metrics already shown; start from what was not covered. Skip the Event status gate.
 
 ## MCP connection check
 
 Cvent tools are loaded on demand. If a Cvent tool is not in your tool list,
-find it with ToolSearch and call it; you cannot judge whether the connection
+load it with your client's tool-loading mechanism if it has one, then call it; you cannot judge whether the connection
 works without making a call, so never decide it is down before a call has
 failed. If a tool call you made returns a connection error, authentication
 failure, or no response at all (as distinct from an empty dataset), stop
@@ -56,11 +74,8 @@ to the user.
 This skill requires exact adherence to these instructions. You must not:
 - Make judgment calls about what to include or exclude from the output
 - Substitute one tool for another
-- Skip chart rendering because you think a table is sufficient
 - Deviate from the output template or section order
-- Render charts as code blocks, images, or descriptions instead of a real rendered visual (inline or shareable page)
-- Skip asking the user, on every run that will render a chart, whether they want charts inline in the chat or as a shareable page (before the results when an interactive choice prompt exists; after the text answer when it does not)
-- Put the chart delivery question inside a follow-up offer, or let it replace the answer
+- Leave out the table or text summary of the numbers because a chart is included
 - Answer an audience-engagement question with fill rate or attendance data alone, without also calling `list_session_engagement`
 
 If instructions conflict with what seems reasonable in context, follow
@@ -68,7 +83,7 @@ the instructions exactly and note any gap in the follow-up offer.
 
 ## Golden Rule
 
-Do not decide "a table is good enough instead of a chart."
+Do not decide to leave out the table because a chart is shown.
 Do not decide "this section isn't needed for this user."
 Do not decide "the user probably wants X instead of what the skill says."
 Do not decide "fill rate and attendance are close enough to engagement."
@@ -84,7 +99,6 @@ tool failures must be reported, not silently absorbed.
 - **During:** No mid-workflow updates needed for typical session counts. For
   events with 50+ sessions, post: "Retrieving all sessions — this may take
   a moment."
-- **Chart delivery question:** After data is retrieved and before any results are written, ask how charts should be delivered (see "Ask before rendering"). Standalone message, every run that will render a chart.
 - **After:** Lead with the answer to the specific question asked (top session,
   specific session result, or full ranked list), then any notable signal.
 
@@ -119,7 +133,8 @@ review" offer from the live monitoring skill.
        `audience-composition-snapshot`. If the context does not make the
        choice clear, ask which of the four.
    - Metrics the live skill does not cover (watch time, on-demand views,
-     documents viewed/downloaded, segment x session cross-tabs): continue here
+     documents viewed/downloaded, segment x session cross-tabs, recorded
+     attendance by capture source, per-day attendance): continue here
      and add one line: "This event is in progress, so these numbers are as of now."
 5. If the live monitoring skill fails on permissions (it needs Manage Invitee
    and Attendee Hub), say so and continue with this skill.
@@ -137,7 +152,9 @@ Use this table to resolve alternate user phrasings to the correct Cvent object b
 | Session Track | Track | Content track, stream | Thematic grouping of sessions (e.g., "Marketing Track"). If the user asks about a track, clarify whether they want all sessions in that track or a specific session. |
 | Session Category | Category | Session type, format | Classification for sessions (e.g., "Keynote," "Panel," "Workshop"). If the user asks about "all keynotes," resolve to sessions with Session Category = Keynote. |
 | Enrollment / Attendance | Attendance | Who showed up, actual attendees | In this skill: enrollment = registered for the session; attendance = actually showed up. These are separate. If a user asks "who attended," confirm whether they mean enrolled or physically present. |
-| Session Tracking | Attendance tracking | Scan-in, badge scan | Recording which sessions a registrant attended via badge scanning. Source of actual attendance data in `list_session_registrants`. |
+| Session Tracking | Attendance tracking | Scan-in, badge scan | Recording which sessions a registrant attended via badge scanning. Registrant-based attendance (participants, no-shows, drop-off) comes from `list_session_registrants`. Recorded attendance, deduplicated and split in person / virtual, comes from `list_session_attendance_summaries`; by capture source from `list_session_attendance_breakdowns`. |
+| Capture source | How attendance was recorded | Door scan, live stream, event app, manual entry, on demand | Returned per session by `list_session_attendance_breakdowns` as onsite, virtual live, event-app check-in, manual or integration, and virtual on demand. One attendee can appear under several; never add them. |
+| Protected attendee | Hidden for privacy | Privacy-protected attendee | Attendees whose attendance is hidden; reported as `protectedAttendeeCount`. Show as "hidden for privacy"; never drop silently. |
 | Participant | Checked-in attendee | Participant | Someone who has checked in or been marked as a participant for the event or a session. If a user asks about "participants," confirm whether they mean checked-in/attended status (this skill's attendance data) or session enrollment. |
 | Engagement Score | Engagement score | Activity score | A metric tracking how actively an attendee participated (sessions, app activity). Returned by `list_session_engagement`; requires Attendee Hub. |
 | Attendee Hub | Event app | Mobile app, event portal | Cvent's attendee-facing app. Required for engagement data — `list_session_engagement` needs the `FEATURE_ATTENDEE_HUB` permission. |
@@ -163,7 +180,14 @@ Use this table to resolve alternate user phrasings to the correct Cvent object b
 - `get_registration_summary` breakdownBy "Session"
 
 *"How many people actually attended / showed up?"*
-- `list_session_registrants`
+- `list_session_attendance_summaries` (recorded, deduplicated, in person + virtual)
+- `list_session_registrants` — only when no-shows, enrolled vs. attended, drop-off or a segment join is also asked
+
+*"How did people attend?" / "How many watched live vs. on demand?" (people, not views)*
+- `list_session_attendance_breakdowns` (for views and watch minutes use `list_session_engagement`)
+
+*Multi-day: "how many came each day?"*
+- `list_event_day_attendances`
 
 *"How engaged was my audience with session content / chat, polls, Q&A, watch time, downloads?" — ALWAYS, no exceptions:*
 - `list_session_engagement`
@@ -173,6 +197,7 @@ Use this table to resolve alternate user phrasings to the correct Cvent object b
 
 *Broad question ("give me the session numbers" / "how engaged was my audience"):*
 - `get_registration_summary` breakdownBy "Session"
+- `list_session_attendance_summaries`
 - `list_session_registrants`
 - `list_session_engagement`
 
@@ -200,8 +225,28 @@ If `list_session_engagement` returns a `FEATURE_ATTENDEE_HUB` error, degrade gra
      performers.
 
    - **"How many people actually attended / showed up?"** Call
-     `list_session_registrants`. Returns actual attendance counts and
-     participation metrics per session.
+     `list_session_attendance_summaries`. Returns, per session, the deduplicated
+     `attendeeCount` split into `inPersonAttendeeCount` and
+     `virtualAttendeeCount` where known, plus `protectedAttendeeCount`. This is
+     the headline *attended* figure. If the question also asks about no-shows,
+     enrolled vs. attended, drop-off or a segment join, call
+     `list_session_registrants` in parallel and show both figures, each
+     labelled; where they differ for a session, say so (the tool's own
+     `methodologyNote` says recorded attendance includes manual, integration and
+     virtual entries).
+
+   - **"How did people attend / live vs. on demand / in the room vs. online?"**
+     Call `list_session_attendance_breakdowns`. Returns, per session, people by
+     capture source: `onsiteCapturedAttendeeCount`, `virtualLiveAttendeeCount`,
+     `eventAppCheckInAttendeeCount`, `manualOrIntegrationAttendeeCount` and
+     `virtualOnDemandAttendeeCount`. Never add the sources together. For a total,
+     use `list_session_attendance_summaries`. For views or watch minutes use
+     `list_session_engagement`.
+
+   - **"How many came each day?"** (multi-day events) Call
+     `list_event_day_attendances`. Returns attendees per `date` in the event's
+     `timezone`; days with no attendance are omitted. Present it separately from
+     event check-in.
 
    - **"How engaged was my audience with session content / which sessions kept people engaged / chat, watch time, polls?"**
      Always call `list_session_engagement` — this is required for
@@ -241,8 +286,8 @@ If `list_session_engagement` returns a `FEATURE_ATTENDEE_HUB` error, degrade gra
 
    When the question is broad ("give me the session numbers" or "how engaged was
    my audience"), call `get_registration_summary` breakdownBy "Session",
-   `list_session_registrants`, and `list_session_engagement`
-   in parallel and present a unified view.
+   `list_session_attendance_summaries`, `list_session_registrants`, and
+   `list_session_engagement` in parallel and present a unified view.
 
    If the user asks about revenue by session, decline per Guardrails: Revenue-session scope. For event check-in or event revenue totals, invoke `event-performance-briefing` without asking first.
    *(See Guardrails: Revenue scope, Revenue-session scope, Check-in scope.)*
@@ -252,7 +297,7 @@ If `list_session_engagement` returns a `FEATURE_ATTENDEE_HUB` error, degrade gra
    both events in parallel. Bulk portfolio queries are not supported — decline
    and explain. *(See Guardrails: Cross-event scope.)*
 
-3. **Chart delivery gate.** If the answer will include a chart (segment donuts, categorical donuts, or a time-series line), follow "Ask before rendering: inline or shareable page" below now, before writing any results. If an interactive choice prompt is available, wait for the answer. If not, do not stall: write the direct answer and findings as text, then ask the chart question at the end (see point 3 of that section). Skip this gate only when the user asked for text or tables only, or no chart condition below applies.
+3. **Charts (optional).** Write the table or text answer first. Add charts after it only if your client can draw them inline (see "Tables first, charts when the client can draw them" below); never ask how charts should be delivered.
 
 4. **Synthesize in plain language.** Lead with the direct answer — top session,
    fill rate spread, or the specific session asked about. For an engagement
@@ -289,7 +334,7 @@ account settings such as time zones, unless a tool result or the user said so.
 Never tell the user the connection dropped, expired, disconnected, timed out
 or is not authorized, and never say a tool is unavailable, unless a tool call
 you made in this turn returned that error. A tool missing from your list is not
-an error: find it with ToolSearch and call it. If a call fails, say "I couldn't
+an error: load it with your client's tool-loading mechanism if it has one, then call it. If a call fails, say "I couldn't
 reach the Cvent data right now" and nothing more about why. Do not state how a
 figure is computed or what it includes or excludes (for example refunds, taxes,
 fees or cancelled registrations) unless a tool result says so.
@@ -330,6 +375,39 @@ could match, ask.
 the user — never guess which event the user means. If `find_events`
 returns no results, respond: "I couldn't find an event matching that name or
 code — can you double-check the name or provide the event code?" Do not proceed.
+
+**Attendance data — Privacy and empty results.** Each attendance result
+carries `protectedAttendeeCount`, the attendees hidden for privacy; they are left
+out of every other count. Show it as its own line ("N hidden for privacy"), never
+fold it into the other counts and never report it as "did not attend". An empty
+`results` list (the tool adds a `suggestedNextStep`) means no attendance has been
+recorded yet, not that zero people attended: say "No session attendance has been
+recorded for this event yet." If an attendance tool fails, returns an access or
+scope error, or is empty, deliver the rest of the answer using the registrant
+figures, say recorded attendance wasn't available, and do not hard-stop. When a
+tool returns `nextCursor`, call it again with the same `eventId` and the cursor
+unchanged whenever you need the full list; do not tell the user about page
+sizes. Sessions that share a name come back as separate rows; keep them
+separate. Explain what a figure includes only by relaying the tool's own
+`methodologyNote`.
+
+**Attendance data — Never sum capture sources.** One attendee can appear under
+several sources in `list_session_attendance_breakdowns`, so the sources must
+never be added together. Use `attendeeCount` from
+`list_session_attendance_summaries` for a deduplicated total. The breakdown
+counts people ("how many attended live vs. on demand"); views and watch minutes
+stay with `list_session_engagement`.
+
+**Capacity not set.** If a session's capacity is 0 or missing, or the
+registration-by-session tool fails, show no fill rate (never "0%" and never a
+divide by zero): say "no capacity set" or "fill rate unavailable" and report
+enrolled and attended counts only. Rank by recorded attendance instead and say so.
+
+**Attendee-level attendance — Scope.** Questions about one named person's
+sessions ("Did Zara attend the keynote?", "Which sessions did Zara attend?")
+are not answered here. Say in one sentence that this skill reports aggregate
+attendance and point to the attendee management skill. Call no attendance tool
+for the question.
 
 **Segment policy.** Never expose segment targeting logic or membership criteria.
 Return counts only. Segment x session cross-tabs present aggregate counts per
@@ -392,7 +470,14 @@ waitlist." Do not fold waitlist counts into registered or attended counts.
 ## Output format
 
 - Table column order: Session Name | Registered | Attended | Fill Rate |
-  Engagement Score (include only if `list_session_engagement` succeeded)
+  Engagement Score (include only if `list_session_engagement` succeeded).
+  *Attended* is recorded attendance from `list_session_attendance_summaries`
+  ("31 attended (31 in person)"); when it differs from the registrant-based
+  participant count, add a column or note for that count, labelled. Add a line
+  "N hidden for privacy" when `protectedAttendeeCount` is above 0.
+- Attendance by source table (when asked how people attended): Session Name |
+  Onsite | Live | Event App | Manual/Integration | On Demand, with the note
+  "Sources overlap; one person can appear in more than one column." No Total column.
 - Engagement detail table (when engagement is the focus of the question):
   Session Name | Chat Activity | Polls/Q&A | Live Views | On-Demand Views |
   Avg. Watch Time | Documents Viewed/Downloaded
@@ -405,54 +490,31 @@ waitlist." Do not fold waitlist counts into registered or attended counts.
   show the full list" if there are additional
 - Cross-event comparison: columns per event side by side
 
-### Ask before rendering: inline or shareable page (mandatory, every run)
+### Tables first, charts when the client can draw them
 
-Whenever the response will include at least one chart, you MUST ask the user how to deliver the charts before writing any results. This applies on every run of this skill, including repeat runs in the same session. Never reuse an earlier answer without asking again.
+Every answer includes the numbers as a table or text. This is always required
+and never depends on chart support.
 
-1. Retrieve the data first. With an interactive choice prompt available, ask before writing the narrative, tables or charts. Without one, write the direct answer and findings first (text and tables), then ask; charts come after the reply.
-2. Ask using your client's interactive choice prompt if available, as its own standalone message. Question: "How do you want the charts delivered?" Options: "Shareable page (Recommended)" (a published page you can revisit and share) and "Inline in chat" (rendered in the conversation, no shareable link). If the user already chose a method earlier in this session, list that choice first and mark it "(Recommended)" instead.
-3. Never bury the question inside a follow-up offer. If no interactive choice prompt is available, do not stop: deliver the direct answer and findings as text first, then ask the chart delivery question as a short standalone message at the end. If the user does not answer in the same turn, apply point 5 (default to a shareable page; if none can be published, deliver the data as a table).
-4. After the answer, deliver the results and render every chart with the chosen method.
-5. If the user has no preference ("you decide", "whatever is easiest"), default to a shareable page.
-6. No question is needed when no chart will be rendered (user asked for text or tables only, or no chart condition below applies).
+Charts are an optional addition. If your client can draw a chart inline in the
+conversation, add the charts described below after the table or text. If it
+cannot, the table is the complete answer: do not ask the user how charts should
+be delivered, do not publish a page or file, do not write chart code for the
+user to run, and do not mention that charts are unavailable.
 
-- **Inline in chat:** render using your client's built-in chart or visualization capability so the
-  chart appears directly in the conversation with no separate shareable link.
-- **Shareable page:** publish a hosted page, document or equivalent shareable output, per the Chart rendering
-  section below — produces a shareable, revisitable page.
-
-### Chart rendering (NON-NEGOTIABLE)
-
-REQUIRED: Publish all charts using the delivery method confirmed with the user
-above — inline via your client's built-in chart or visualization capability, or a shareable page.
-- Do NOT embed Chart.js code in a markdown code block.
-- Do NOT produce a PNG or image as a substitute.
-- Do NOT provide code for the user to run themselves.
-- Do NOT describe what the chart would look like instead of rendering it.
-- CONSEQUENCE: Do not deliver the skill output until all required charts are rendered via the confirmed method.
-
-If the confirmed method is a shareable page and no way to publish one is available in
-this session, STOP and state:
-"Chart rendering requires a way to publish a shareable page, which isn't available in this
-session. I can deliver the data as a table instead — want me to proceed that way?"
-
-The Chart.js loading instructions below apply to the shareable page path only. For
-the inline path, follow your client's chart guidance for its built-in visualization capability.
-
-**Charts & Visualizations.** When generating HTML that includes charts or data visualizations, read `references/chartjs.md` first and follow its exact `<script>` tag, SRI hash, and responsive container boilerplate. Do not modify the `src` or `integrity` attributes, and do not load Chart.js or any other library from any other source. Before telling the user a chart was published, confirm the page's HTML contains the exact script tag (including `integrity`) from `references/chartjs.md`.
-
-Skip charts only when the user explicitly requests text or table output only.
-Do not make this judgment call yourself.
+- Use only your client's own built-in way to draw a chart inline. Do not assume
+  or name a specific chart tool.
+- Never describe what a chart would look like in place of drawing one.
+- Skip charts when the user asks for text or tables only.
 
 **Donut charts — segment distribution data.** When a segment x session cross-tab
-is delivered and the join succeeds, always render a donut chart for each session
+is delivered and the join succeeds, and the client can draw charts inline, add a donut chart for each session
 showing how that session's attendees break down by segment. Label each slice with
 the segment name and percentage. Title the chart with the session name (e.g.,
 "Keynote — Attendees by Segment"). If there are more than 8 sessions, render
 donuts only for the top 5 sessions by fill rate and note: "Segment distribution
 charts shown for the top 5 sessions by fill rate — ask for others by name."
 
-Also render a donut chart for any other breakdown by a categorical dimension
+Also, when the client can draw charts inline, add a donut chart for any other breakdown by a categorical dimension
 returned in this skill's data — for example, session category distribution
 (how many sessions are Keynotes vs. Panels vs. Workshops), live vs. on-demand
 view split for a session, or attendee mix broken down by any available contact
@@ -476,11 +538,14 @@ chart to show."
 - [ ] Called `find_events` first and resolved to a single event (or proceeded on the supplied event ID after an auth or scope failure, and said the name was unconfirmed)
 - [ ] Ran the Event status gate; for an ongoing event with no override, handed off to the live monitoring skill and ended with the inline detailed-review offer instead of running this skill
 - [ ] Called all tools required for the question type (fill rate, attendance, engagement)
+- [ ] "Attended" comes from `list_session_attendance_summaries`; every figure is labelled enrolled, registrant-based, recorded attendance or views
+- [ ] Did not add capture sources together; showed "hidden for privacy" when `protectedAttendeeCount` > 0; no fill rate when capacity is 0
+- [ ] Called no attendee-level or room-headcount attendance tool
 - [ ] If the question was about audience engagement, called `list_session_engagement` and reported polls, Q&A, chat, live vs. on-demand views, and documents viewed/downloaded — not fill rate or attendance alone
 - [ ] Did NOT fabricate session counts, fill rates, engagement metrics, or cross-tab intersection counts
 - [ ] Waitlisted registrants are NOT included in session counts or fill rates
-- [ ] Asked the user (inline vs. shareable page) in a standalone message on this run whenever a chart was to be rendered (before the results with an interactive prompt; after the text answer without one)
-- [ ] Published donut chart(s) (or the bar-chart substitution) via the confirmed delivery method for segment distribution (when join succeeded)
+- [ ] Included the numbers as a table or text (charts are an optional extra, never a replacement)
+- [ ] If the client can draw charts inline, added donut chart(s) (or the bar-chart substitution) for segment distribution (when join succeeded)
 - [ ] Did NOT render a time-series line chart unless time-dimension data was present
 - [ ] Engagement data absence was noted if `FEATURE_ATTENDEE_HUB` failed
 - [ ] Offered exactly one follow-up matched to what was not yet shown
@@ -496,12 +561,30 @@ DO NOT deliver output until all applicable boxes are checked.
 - Tool calls: `get_registration_summary` breakdownBy "Session",
   `list_session_registrants`, `list_session_engagement`
   in parallel
-- Chart delivery question asked as a standalone message; user picks a method.
 - Output: Ranked table of top sessions by fill rate with engagement scores.
   Lead: "The keynote led with a 97% fill rate and 381 attendees. Afternoon
   breakouts averaged 68% fill. The Product Roadmap session had the highest
   engagement score (chat activity, polls, and watch time)."
-  Followed by a donut chart for session category distribution, published via the confirmed delivery method.
+  Followed by a donut chart for session category distribution (when the client can draw charts inline).
+
+**Recorded attendance question (completed event)**
+- Input: "How many people actually attended each session at the Austin Summit?"
+- Tool calls: `list_session_attendance_summaries` (plus
+  `get_registration_summary` breakdownBy "Session" for enrolled and fill rate)
+- Output: per session, recorded attendance with the in person / virtual split
+  and a "hidden for privacy" line where present, next to enrolled. If a session's
+  registrant-based count differs, both labelled figures are shown.
+
+**How people attended**
+- Input: "How many watched the roadmap session live versus on demand?"
+- Tool calls: `list_session_attendance_breakdowns`; add
+  `list_session_engagement` only if views or watch minutes are also asked
+- Output: people by source with the overlap note and no total from adding sources.
+
+**Named-person attendance request**
+- Input: "Which sessions did Zara attend?"
+- Required behavior: one sentence that this skill reports aggregate attendance,
+  pointing to the attendee management skill. No attendance tool is called.
 
 **Ongoing event — live first, then detail**
 - Input: "How are the sessions going at the Austin Summit today?" (event in progress)
@@ -532,11 +615,10 @@ DO NOT deliver output until all applicable boxes are checked.
 - Input: "Which sessions did the Enterprise segment attend at the Austin Summit?"
 - Tool calls: `list_session_registrants` +
   `get_segment_registrant_summary` in parallel
-- Chart delivery question asked as a standalone message before results.
 - Join succeeds: present cross-tab table showing Enterprise attendee count and
   % of total Enterprise registrants per session. Lead with sessions where
   Enterprise participation was highest. Render a donut chart for each of the
-  top sessions showing segment distribution, published via the confirmed delivery method.
+  top sessions showing segment distribution (when the client can draw charts inline).
 - Join fails (no shared identifier): "I wasn't able to cross-reference session
   attendance with segment membership directly — the data connection doesn't
   expose a shared identifier to join them. Here's what I have separately:"

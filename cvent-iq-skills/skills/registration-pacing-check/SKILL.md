@@ -10,16 +10,16 @@ a registration window. The user wants a fast, calculated answer: current
 count vs. capacity, trend over time, pace vs. a prior period, without exporting
 data or building a manual report. Replaces a typical 15-minute manual cycle.
 
-> **Interface note:** Wherever this skill asks the user to choose (event disambiguation, chart delivery), use your client's interactive choice prompt if it has one. Otherwise present the options as a numbered list in a standalone message and wait for the reply before proceeding.
+> **Interface note:** Wherever this skill asks the user to choose (for example event disambiguation), use your client's interactive choice prompt if it has one. Otherwise present the options as a numbered list in a standalone message and wait for the reply before proceeding.
 
 ## Handoff intake
 
-When invoked from another insight skill, from the live monitoring skill, or after the user replies yes to its detailed-review line, reuse the event ID, event name, timezones and permission results already in the conversation. Do not call `find_events` again and do not ask which event. Do not repeat metrics already shown; start from what was not covered. Skip the Event status gate. The chart delivery question still applies.
+When invoked from another insight skill, from the live monitoring skill, or after the user replies yes to its detailed-review line, reuse the event ID, event name, timezones and permission results already in the conversation. Do not call `find_events` again and do not ask which event. Do not repeat metrics already shown; start from what was not covered. Skip the Event status gate.
 
 ## MCP connection check
 
 Cvent tools are loaded on demand. If a Cvent tool is not in your tool list,
-find it with ToolSearch and call it; you cannot judge whether the connection
+load it with your client's tool-loading mechanism if it has one, then call it; you cannot judge whether the connection
 works without making a call, so never decide it is down before a call has
 failed. If a tool call you made returns a connection error, authentication
 failure, or no response at all (as distinct from an empty dataset), stop
@@ -47,18 +47,15 @@ Some words have two meanings in Cvent. When the question contains one of the wor
 This skill requires exact adherence to these instructions. You must not:
 - Make judgment calls about what to include or exclude from the output
 - Substitute one tool for another
-- Skip chart rendering because you think a table is sufficient
 - Deviate from the output template or section order
-- Render charts as code blocks, images, or descriptions instead of a real rendered visual (inline or shareable page)
-- Skip asking the user, on every run that will render a chart, whether they want charts inline in the chat or as a shareable page (before the results when an interactive choice prompt exists; after the text answer when it does not)
-- Put the chart delivery question inside a follow-up offer, or let it replace the answer
+- Leave out the table or text summary of the numbers because a chart is included
 
 If instructions conflict with what seems reasonable in context, follow
 the instructions exactly and note any gap in the follow-up offer.
 
 ## Golden Rule
 
-Do not decide "a table is good enough instead of a chart."
+Do not decide to leave out the table because a chart is shown.
 Do not decide "this section isn't needed for this user."
 Do not decide "the user probably wants X instead of what the skill says."
 
@@ -72,7 +69,6 @@ tool failures must be reported, not silently absorbed.
   [event name]..."
 - **During:** No mid-workflow updates — the workflow is short enough that the
   final answer covers it.
-- **Chart delivery question:** After data is retrieved and before any results are written, ask how charts should be delivered (see "Ask before rendering"). Standalone message, every run that will render a chart.
 - **After:** Lead with the direct answer to the user's question. State count,
   capacity status, and pace signal in that order.
 
@@ -204,7 +200,7 @@ If any tool returns a connection error or authentication failure, STOP and surfa
    vs. capacity and pace figures side by side. Bulk portfolio queries are not
    supported — decline and explain. *(See Guardrails: Cross-event scope.)*
 
-3. **Chart delivery gate.** If the answer will include a chart (any answer that uses `get_registration_over_time` data), follow "Ask before rendering: inline or shareable page" below now, before writing any results. If an interactive choice prompt is available, wait for the answer. If not, do not stall: write the direct answer and findings as text, then ask the chart question at the end (see point 3 of that section). Skip this gate only on the capacity-only path or when the user asked for text or tables only.
+3. **Charts (optional).** Write the table or text answer first. Add charts after it only if your client can draw them inline (see "Tables first, charts when the client can draw them" below); never ask how charts should be delivered.
 
 4. **Synthesize the answer.** State the direct answer first, then add supporting
    data. For pace questions, note whether the event is ahead, behind, or tracking
@@ -283,7 +279,7 @@ account settings such as time zones, unless a tool result or the user said so.
 Never tell the user the connection dropped, expired, disconnected, timed out
 or is not authorized, and never say a tool is unavailable, unless a tool call
 you made in this turn returned that error. A tool missing from your list is not
-an error: find it with ToolSearch and call it. If a call fails, say "I couldn't
+an error: load it with your client's tool-loading mechanism if it has one, then call it. If a call fails, say "I couldn't
 reach the Cvent data right now" and nothing more about why. Do not state how a
 figure is computed or what it includes or excludes (for example refunds, taxes,
 fees or cancelled registrations) unless a tool result says so. When a tool
@@ -327,47 +323,24 @@ a short message before you call the tools.
 - Do not fabricate prior-period data. If no comparable period exists, say so.
 - Cross-event comparison: two columns side by side — Event A | Event B
 
-### Ask before rendering: inline or shareable page (mandatory, every run)
+### Tables first, charts when the client can draw them
 
-Whenever the response will include at least one chart, you MUST ask the user how to deliver the charts before writing any results. This applies on every run of this skill, including repeat runs in the same session. Never reuse an earlier answer without asking again.
+Every answer includes the numbers as a table or text. This is always required
+and never depends on chart support.
 
-1. Retrieve the data first. With an interactive choice prompt available, ask before writing the narrative, tables or charts. Without one, write the direct answer and findings first (text and tables), then ask; charts come after the reply.
-2. Ask using your client's interactive choice prompt if available, as its own standalone message. Question: "How do you want the charts delivered?" Options: "Shareable page (Recommended)" (a published page you can revisit and share) and "Inline in chat" (rendered in the conversation, no shareable link). If the user already chose a method earlier in this session, list that choice first and mark it "(Recommended)" instead.
-3. Never bury the question inside a follow-up offer. If no interactive choice prompt is available, do not stop: deliver the direct answer and findings as text first, then ask the chart delivery question as a short standalone message at the end. If the user does not answer in the same turn, apply point 5 (default to a shareable page; if none can be published, deliver the data as a table).
-4. After the answer, deliver the results and render every chart with the chosen method.
-5. If the user has no preference ("you decide", "whatever is easiest"), default to a shareable page.
-6. No question is needed when no chart will be rendered (capacity-only path, or the user asked for text or tables only).
+Charts are an optional addition. If your client can draw a chart inline in the
+conversation, add the charts described below after the table or text. If it
+cannot, the table is the complete answer: do not ask the user how charts should
+be delivered, do not publish a page or file, do not write chart code for the
+user to run, and do not mention that charts are unavailable.
 
-- **Inline in chat:** render using your client's built-in chart or visualization capability so the
-  chart appears directly in the conversation with no separate shareable link.
-- **Shareable page:** publish a hosted page, document or equivalent shareable output, per the Chart rendering
-  section below — produces a shareable, revisitable page.
-
-### Chart rendering (NON-NEGOTIABLE)
-
-REQUIRED: Publish all charts using the delivery method confirmed with the user
-above — inline via your client's built-in chart or visualization capability, or a shareable page.
-- Do NOT embed Chart.js code in a markdown code block.
-- Do NOT produce a PNG or image as a substitute.
-- Do NOT provide code for the user to run themselves.
-- Do NOT describe what the chart would look like instead of rendering it.
-- CONSEQUENCE: Do not deliver the skill output until all required charts are rendered via the confirmed method.
-
-If the confirmed method is a shareable page and no way to publish one is available in
-this session, STOP and state:
-"Chart rendering requires a way to publish a shareable page, which isn't available in this
-session. I can deliver the data as a table instead — want me to proceed that way?"
-
-The Chart.js loading instructions below apply to the shareable page path only. For
-the inline path, follow your client's chart guidance for its built-in visualization capability.
-
-**Charts & Visualizations.** When generating HTML that includes charts or data visualizations, read `references/chartjs.md` first and follow its exact `<script>` tag, SRI hash, and responsive container boilerplate. Do not modify the `src` or `integrity` attributes, and do not load Chart.js or any other library from any other source. Before telling the user a chart was published, confirm the page's HTML contains the exact script tag (including `integrity`) from `references/chartjs.md`.
-
-Skip charts only when the user explicitly requests text or table output only.
-Do not make this judgment call yourself.
+- Use only your client's own built-in way to draw a chart inline. Do not assume
+  or name a specific chart tool.
+- Never describe what a chart would look like in place of drawing one.
+- Skip charts when the user asks for text or tables only.
 
 After delivering any pacing or trend answer that includes data from
-`get_registration_over_time`, always render a line chart — never a bar
+`get_registration_over_time`, and the client can draw charts inline, add a line chart — never a bar
 chart or other type, unless the user explicitly requests a different format.
 
 The x-axis is date or time period (days, weeks, or months depending on the
@@ -392,9 +365,9 @@ count with no time-series points (e.g., the capacity-only path in Step 2).
 - [ ] Did NOT fabricate prior-period data — if no baseline exists, stated that explicitly
 - [ ] Did not answer or speculate on email or campaign questions; stated they are not covered
 - [ ] Waitlisted registrants are NOT included in pacing counts
-- [ ] Asked the user (inline vs. shareable page) in a standalone message on this run whenever a chart was to be rendered (before the results with an interactive prompt; after the text answer without one)
-- [ ] Published line chart via the confirmed delivery method for any over-time data (unless capacity-only path)
-- [ ] Delivered the numbers and findings in this reply (the chart question never replaces the answer)
+- [ ] Included the numbers as a table or text (charts are an optional extra, never a replacement)
+- [ ] If the client can draw charts inline, added line chart for any over-time data (unless capacity-only path)
+- [ ] Delivered the numbers and findings in this reply (charts never replace the answer)
 - [ ] Every rank, sum and percentage recomputed from the raw rows
 - [ ] No claims about tool limits, other connectors or authorization that no tool result stated
 - [ ] Offered exactly one follow-up matched to what was not yet shown
@@ -408,12 +381,11 @@ DO NOT deliver output until all applicable boxes are checked.
 - Resolution: `find_events` returns one match — Austin Summit 2026
 - Tool calls: `get_registration_over_time` + `get_registration_summary`
   in parallel
-- Chart delivery question asked as a standalone message; user picks a method.
 - Output: "Austin Summit 2026 has 312 registrations against a capacity of 400
   (78% full, 88 spots remaining). Pace is running 15% ahead of the same point
   last year. Want me to compare this against a prior event, or check how
   registrations have trended over the window?"
-  Followed by a line chart of registration over time, published via the confirmed delivery method.
+  Followed by a line chart of registration over time (when the client can draw charts inline).
 
 **Cross-event comparison**
 - Input: "How does our registration pace for Austin Summit 2026 compare to
@@ -426,7 +398,7 @@ DO NOT deliver output until all applicable boxes are checked.
   15% ahead of where Austin Summit 2025 was at the same point, and is 10
   percentage points closer to capacity."
   Followed by a single line chart with both events plotted, aligned by days
-  since registration opened, published via the confirmed delivery method.
+  since registration opened (when the client can draw charts inline).
 
 **Ambiguity edge case**
 - Input: "How are signups going for our summit?"
@@ -449,7 +421,7 @@ DO NOT deliver output until all applicable boxes are checked.
 - Required behavior: "Austin Summit 2026 has 312 registrations (78% of
   capacity). I don't have a prior-year baseline for this event — I can show
   you the trend over the current registration window if that's useful."
-  Followed by a line chart of the current registration window trend, published via the confirmed delivery method.
+  Followed by a line chart of the current registration window trend (when the client can draw charts inline).
 
 **Ongoing event, check-in question**
 - Input: "How is check-in going at the Austin Summit right now?"
