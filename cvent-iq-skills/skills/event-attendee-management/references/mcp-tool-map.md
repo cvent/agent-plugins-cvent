@@ -46,7 +46,7 @@ A write tool may be missing from the user's Cvent connection. The tool availabil
 
 ## Paging
 
-- `find_events` and `find_attendees` return at most 100 results per response. When more exist, the response has `truncated: true`, `nextCursor`, or both. Treat either one as "more results exist". To get the next page, pass `nextCursor` back as `cursor`. If `truncated` is true and there is no `nextCursor`, no next page can be fetched; SKILL.md Step 2 handles this.
+- `find_events` and `find_attendees` return at most 100 results per response. When more exist, the response has `truncated: true`, `nextCursor`, or both. Treat either one as "more results exist". To get the next page, call again with `cursor` set to the `nextCursor` value from the response. If `truncated` is true and there is no `nextCursor`, no next page can be fetched; SKILL.md Step 2 handles this.
 - `list_sessions` returns at most 100 sessions and a `truncated` flag. It has no cursor. When `truncated` is true, the list is not complete.
 - `list_contacts` returns at most 10 contacts per page. When more exist, it returns `nextCursor`. Send the cursor alone; the first call's filters are bound to it. An expired cursor returns `VALIDATION_FAILED`.
 - `event_details` and `attendee_details` take an ID list and return every ID asked for, or list it in `notFound`. They don't page.
@@ -85,7 +85,7 @@ A write tool may be missing from the user's Cvent connection. The tool availabil
 **Behavior to design around:**
 
 - Returns a slim record per attendee: `id`, `event.id` and `contact` (firstName, lastName, email, company). Enough for the identifier map and the company grouping, not enough for a preview.
-- Paging: pass `nextCursor` back as `cursor` together with `event = { id }` and no other filters. A cursor-only call is rejected because `event` is required. The page limit is set once in SKILL.md Step 2; it is a tuning setting, not a tool limit.
+- Paging: call again with `cursor` set to the response's `nextCursor`, together with `event = { id }` and no other filters. A cursor-only call is rejected because `event` is required. The page limit is set once in SKILL.md Step 2; it is a tuning setting, not a tool limit.
 - `name` is a case-insensitive **starts-with** match on first OR last name. `name: "Bethany Cross"` does not find first name "Bethany" with last name "Cross".
 - `registrationStatus` is an **array**, not one string.
 - `registrationType` matches **by name**, not ID.

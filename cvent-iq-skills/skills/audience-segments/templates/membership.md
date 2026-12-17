@@ -241,7 +241,7 @@ What next?
 2. Show Jordan's other segments
 ```
 
-For someone the planner says shouldn't be in, the rule bullet reads `If the record is right, the rule is wider than you want, and I can change it.` Manual segment: there is no rule to change, so the reply ends with one `Next:` step instead of the choice, `Next: add Jordan in Cvent under Audience Segments.` or `remove Jordan`, to match what the planner said (or the member-edit offer when `update_segment_members` is in the connection).
+For someone the planner says shouldn't be in, the rule bullet reads `If the record is right, the rule is wider than you want, and I can change it.` Manual segment: there is no rule to change, so there is no rule bullet, and the first option is the member change that matches what the planner said, `Add Jordan to the segment` or `Remove Jordan from the segment`, followed by `Show Jordan's other segments`. Picking the member change hands off to the member preview in `templates/rule-diff.md`, which waits for its own "yes".
 
 ## Member count (MC2)
 

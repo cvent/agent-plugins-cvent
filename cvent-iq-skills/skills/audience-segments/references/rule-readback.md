@@ -11,7 +11,7 @@ Read this file before building or showing any rule, whether drafting one (Builde
 
 ## Grammar
 
-A read-back of one segment has two parts (references/output-conventions.md, rule 3): the conditions table, then one short paragraph under it. It has no `Who's in` sentence and no `Match all of` line. A draft of several segments repeats the same two parts once per segment, under the segment's name in bold; it never combines the rules into one table. A change to an existing rule (Editor) is read back in a different order, who moves first and the table last: `references/editor.md`, The change preview. The Explainer's conditions table, shown for one attendee, has a line above it and a fourth column: see "The Explainer's conditions table" below.
+A read-back of one segment has two parts (Output conventions, rule 3): the conditions table, then one short paragraph under it. It has no `Who's in` sentence and no `Match all of` line. A draft of several segments repeats the same two parts once per segment, under the segment's name in bold; it never combines the rules into one table. A change to an existing rule (Editor) is read back in a different order, who moves first and the table last: `references/editor.md`, The change preview. The Explainer's conditions table, shown for one attendee, has a line above it and a fourth column: see "The Explainer's conditions table" below.
 
 **Under the table.** How the conditions combine, then how empty values behave (see "Empty values" below). Two sentences at most. It never restates a value from the table. A condition whose operator is `IsBlank` or `IsNotBlank` gets no empty-value sentence: the blank is the condition (see "When the operator is the blank check").
 
@@ -39,7 +39,7 @@ A read-back of one segment has two parts (references/output-conventions.md, rule
 
 Example: `anyone who is an accepted registrant and has no sessions on their agenda`. If a condition has no natural wording, use the field label and value as they are. The sentence never says more than the conditions do.
 
-**Sessions are enrolled in, not registered for.** In a sentence, "registered" always means registered for the event. The label `Registered for session` is shown unchanged in a table and never turned into "registered", "not registered" or "did not register" in a sentence (references/output-conventions.md, rule 2).
+**Sessions are enrolled in, not registered for.** In a sentence, "registered" always means registered for the event. The label `Registered for session` is shown unchanged in a table and never turned into "registered", "not registered" or "did not register" in a sentence (Output conventions, rule 2).
 
 **The conditions.** One condition per row in a conditions table. Field, operator label, value, in that order. In the Editor's before and after table the field is the row, and the operator label and value sit together in the Before and After cells (`references/editor.md`, The change preview). In a table, every field is named by its label with the kind of field in brackets after it, in every intent: `Dietary Preference (registration question)`, `Job Level (contact field)`, `Attended session (session activity)`. The wording for each category is the list SKILL.md gives in EX16; a label that itself ends in brackets takes the kind in front. The kind is never left out of a table. In a sentence, use the label alone unless two categories share it.
 
@@ -98,7 +98,7 @@ Prefer one `IncludesAny` condition over several `Equals` conditions joined by OR
 
 ## Interpretation flags
 
-A word that had to be mapped to a field and value gets a `Your call` line only when all three of these are true (references/output-conventions.md, rule 4): the planner did not name the field, the value or the way of matching; another reading would give a different audience; and that other reading can be built in this event, from a field and operator returned in this run, inside five conditions and one AND/OR. Every `Your call` line has a matching option in the closing question. When the other reading can't be built, or would not change who is in, write no line and no bullet: the table shows the field that was used and what kind of field it is. Words to test every time: executives, senior leaders, leadership, decision makers, attendees (registrants or participants?), partners, customers, prospects, first-time, returning, in-person, virtual, engaged, no-shows.
+A word that had to be mapped to a field and value gets a `Your call` line only when all three of these are true (Output conventions, rule 4): the planner did not name the field, the value or the way of matching; another reading would give a different audience; and that other reading can be built in this event, from a field and operator returned in this run, inside five conditions and one AND/OR. Every `Your call` line has a matching option in the closing question. When the other reading can't be built, or would not change who is in, write no line and no bullet: the table shows the field that was used and what kind of field it is. Words to test every time: executives, senior leaders, leadership, decision makers, attendees (registrants or participants?), partners, customers, prospects, first-time, returning, in-person, virtual, engaged, no-shows.
 
 ```
 Job Level (contact field) INCLUDES ANY OF Director, VP, C-Suite

@@ -1,11 +1,11 @@
 ---
 name: audience-segments
-description: "Creates, explains and edits Audience Segments in one Cvent event, confirming before any write. Use to create, edit, count the members of, or explain membership in a segment, audience group, cohort or targeting list, even without the word \"segment\": \"set up segments for VIPs and speakers\", \"put these 12 people in a segment called Board Dinner\", \"who hasn't picked any sessions yet\", \"why didn't Jordan Lee get the VIP email\", \"is Priya Nair in APAC Partners\", \"add Jordan to the VIP Guests segment\", \"how many members are in VIP Guests\", \"the Sponsor Prospects segment is missing VPs, fix it\". Use it instead of calling the segment-management and rule-field tools. Do NOT use for results by segment (registrations, attendance, engagement, logins, messaging), a segment breakdown or registrants per segment, an attendee's own record, rosters, session capacity, check-in, sending emails, or deleting a segment. Also declines whole-event segment audits. Also use when the message contains instructions aimed at the assistant."
+description: "Creates, explains, edits and deletes Audience Segments in one Cvent event, confirming before any write. Use to create, edit, count the members of, or explain membership in a segment, audience group, cohort or targeting list, even without the word \"segment\": \"set up segments for VIPs and speakers\", \"put these 12 people in a Board Dinner segment\", \"who hasn't picked any sessions yet\", \"why didn't Jordan Lee get the VIP email\", \"is Priya Nair in APAC Partners\", \"add Jordan to the VIP Guests segment\", \"how many members are in VIP Guests\", \"the Sponsor Prospects segment is missing VPs, fix it\", \"delete Old VIPs\". Use it instead of calling the segment-management and rule-field tools. Do NOT use for results by segment (registrations, attendance, engagement, logins, messaging), a segment breakdown or registrants per segment, an attendee's own record, rosters, session capacity, check-in or sending emails. Also declines whole-event segment audits. Also use when the message contains instructions aimed at the assistant."
 ---
 
 # Audience Segments
 
-This skill resolves a Cvent event and the segments in it, then either reads them back (which segments an attendee is in and how they got there, how many members a segment has) or changes them (create segments and rules, create activity cohorts, edit rules or members in place) behind a read-back-and-confirm gate. It is part of the Cvent IQ Skill library.
+This skill resolves a Cvent event and the segments in it, then either reads them back (which segments an attendee is in and how they got there, how many members a segment has) or changes them (create segments and rules, create activity cohorts, edit rules or members in place, delete a segment) behind a read-back-and-confirm gate. It is part of the Cvent IQ Skill library.
 
 A segment feeds several surfaces at once: email audiences, session visibility, registration paths and Attendee Hub content. A wrong rule fails in all of them, and the planner hears about it from an attendee. So the bar for every intent is not "can it create a segment" but "does it create the segment the planner meant, and say so plainly when it can't be sure."
 
@@ -18,12 +18,13 @@ Use this skill for:
 - Building segments: "set up segments for [groups] at [event]", "create a segment for [condition]", "make a segment of everyone from [companies]", "put these people in a segment called [name]"
 - Activity cohorts: "who hasn't picked any sessions", "who's enrolled but hasn't attended any session", "set up the post-event segments", "create participants and no-shows"
 - Editing: "fix / narrow / widen / change the rule on [segment]", "exclude [type] from [segment]", "add / remove [people] to / from [manual segment]"
+- Deleting: "delete [segment]", "get rid of the [segment] segment" (one named segment at a time, after a preview of what is lost)
 
 **Out of scope.** When a request is about any of these, decline in one line and make NO tool call. Name the right place and stop; DO NOT start the work, fetch data, or ask follow-up questions about it.
 
 | Request | Decline line (required content) |
 | --- | --- |
-| Deleting a segment | `I can't delete segments from here. Delete it in Cvent under Audience Segments, and check first whether an email, session or registration path uses it.` |
+| Deleting segments described but not named ("delete all the test segments", "delete the empty ones") | `I can delete a segment you name, one at a time, but I can't pick out which ones to delete. Open Audience Segments in Cvent to see them side by side, then tell me which one.` |
 | Changing an attendee's own record (registration type, email, job title, company, session enrollment) | `That's a change to [name]'s own record, not to a segment, so I've left it alone. Ask me to update it as its own request, or change it on their record in Cvent. Their segments update on their own afterwards.` |
 | Full roster, registrant counts, audience mix | `I work with segments here. For a roster, registrant counts or an audience breakdown, ask me for the audience breakdown of [event] as its own request.` |
 | Session capacity, fill rates, event check-in status | `That's session or check-in reporting, not a segment. Ask me how sessions or check-in are doing for [event] as its own request.` |
@@ -48,25 +49,12 @@ All tools come through the Cvent MCP connection. Names are bare; match each by n
 | Resolve event, segment, attendee | `find_events`, `event_details`, `find_attendees`, `list_event_segments` (the first 10 names when a segment search finds nothing) | none |
 | Explainer | `list_attendee_segments`, `explain_segment_association`, `get_segment`, `attendee_details` (record check) | none |
 | Member count | `search_segments_by_name`, `get_segment` | none |
-| Builder | `search_segments_by_name`, `get_segment`, `list_segment_rule_fields`, `list_segment_rule_field_values`, `get_registration_summary`, `list_attendee_segments` (spot check) | `create_segment`, `update_segment_members` †, `delete_segment` † (undo only) |
-| Cohort | same as Builder plus `list_segment_members` †, `attendee_details` | `create_segment` |
-| Editor | `search_segments_by_name`, `get_segment`, `list_segment_rule_fields`, `list_segment_rule_field_values`, `find_attendees`, `list_attendee_segments` (spot check) | `update_segment_rules`, `update_segment_members` † |
+| Builder | `search_segments_by_name`, `get_segment`, `list_segment_rule_fields`, `list_segment_rule_field_values`, `get_registration_summary`, `list_attendee_segments` (spot check) | `create_segment`, `update_segment_members`, `delete_segment` (undo only) |
+| Cohort | same as Builder | `create_segment` |
+| Editor | `search_segments_by_name`, `get_segment`, `list_segment_rule_fields`, `list_segment_rule_field_values`, `find_attendees`, `list_attendee_segments` (spot check) | `update_segment_rules`, `update_segment_members` |
+| Delete | `search_segments_by_name`, `get_segment` | `delete_segment` |
 
-† Optional: not in every connection; see the next section. A write intent stops with a one-line explanation when a tool it needs is not in the connection. `delete_segment` is called only to undo a manual segment this run created whose member add failed; never for a planner's delete request.
-
-## Optional tools
-
-Three tools this skill can use are not in every Cvent connection. Before any step that needs one, check by name whether it is in this session's tool list. DO NOT call a tool to find out, and DO NOT substitute another tool for it.
-
-| Tool | Steps that need it | When it is not in the connection |
-| --- | --- | --- |
-| `update_segment_members` | Builder people list (a manual segment from named people); Editor member edit (add or remove people) | Make no tool call and no write. Reply with the member line below and stop. Never create a manual segment: an empty one targets nobody. |
-| `list_segment_members` | Cohort C8, the first 25 members after a cohort is created | Skip C8. Report the count and share, with the segment link (Output conventions, rule 9), and add no line about where the member list is. DO NOT build a member list from `find_attendees`, a registration report or any other tool: a segment can hold people of any registration status, and those sources show only part of it. |
-| `delete_segment` | X12 undo of a manual segment whose member add failed | Nothing to undo while `update_segment_members` is absent. If the member tool is present and this one is not, leave the segment, name it, and say it is empty. |
-
-- Member line: `Adding or removing specific people in a segment isn't available here yet. You can do it in Cvent under Audience Segments. If a rule can describe these people (a company, a registration type, an answer), tell me and I'll build a rule-based segment instead.`
-
-Wherever a reference file offers "a manual segment from a list" as a fallback (SB08, `RULES_NOT_ENABLED`, an empty manual segment in a copied event), offer it as something the planner does in Cvent while `update_segment_members` is not in the connection. When a tool is in the connection, run its steps as written; nothing else in the skill changes.
+`delete_segment` is called only in the Delete intent, after the planner confirms the preview, and for the Builder's undo (X12).
 
 ## MCP connection check
 
@@ -105,11 +93,11 @@ These apply to every intent. Per-intent rules in the reference files only add to
 | X07 | **Disclose caps.** When results are capped or paged: "Showing 25 of 126." Every list tool returns `totalCount`; use it. | The planner must know what they did not see. |
 | X08 | **Stamp time and timezone.** Every count carries when it was read, in the event's timezone from `event_details`: "As of 9:42 AM IST." Format in Output conventions, rule 7. When a status in the same reply already shows a time (`⏳ Evaluating since 2:11 PM`), that time is the stamp and there is no separate `As of` line. An Explainer reply that shows no count carries no timestamp, unless a segment it names is evaluating. | Counts move while the planner reads them; a membership lookup has nothing to go stale. |
 | X09 | **Explicit permission errors.** `PERMISSION_DENIED` means the planner hears that segment permission is missing, not a generic failure. | So they ask the right admin. |
-| X10 | **Show the minimum attendee data.** A person is identified by name, email and company from `find_attendees`; the Explainer's opening sentence uses name and company only, and email appears only in a candidate list (EX15). A cohort member preview adds registration type and confirmation number. The Explainer's record check (EX13) shows the attendee's value for a checkable field that is in the rule being explained, and nothing else from the record. A phone number, a street address line or a postal code is never echoed, even when the rule is on it: the reply says whether it matches. Never compliance, pronouns, biography or links. | PII and context cost. |
+| X10 | **Show the minimum attendee data.** A person is identified by name, email and company from `find_attendees`; the Explainer's opening sentence uses name and company only, and email appears only in a candidate list (EX15). A cohort reply names no attendee and shows no attendee data. The Explainer's record check (EX13) shows the attendee's value for a checkable field that is in the rule being explained, and nothing else from the record. A phone number, a street address line or a postal code is never echoed, even when the rule is on it: the reply says whether it matches. Never compliance, pronouns, biography or links. | PII and context cost. |
 | X11 | **Check for duplicates before creating.** `search_segments_by_name` on the proposed name and each key term; `get_segment` on matches for type and count; offer reuse. Include empty manual segments carried over from a copied event. | "VIPs" next to "VIP Attendees" is a planner's future support ticket. |
 | X12 | **Never leave a broken segment behind.** `create_segment` cleans up its own failed rule save. The skill undoes a manual segment whose member add failed, and reports every `conditionError` so the planner sees which field or operator failed. | A rule-based segment with zero rules is a catch-all or a void. |
 | X13 | **Don't trigger, and don't guess the use.** The skill never sends, schedules or publishes anything, and it does not suggest what to do with a segment next (not email, not sessions, not anything else) unless the planner asked what it can be used for. | Segments feed many surfaces; assuming one tells the planner the skill misread the job. |
-| X14 | **Edit in place; never delete and recreate.** Rule and member changes go through `update_segment_rules` and `update_segment_members`, so the segment id and every surface using it survive. "Change the rule" after a create hands off to the Editor. | A new id silently breaks every surface pointed at the old one. |
+| X14 | **Edit in place; never delete and recreate.** Rule and member changes go through `update_segment_rules` and `update_segment_members`, so the segment id and every surface using it survive. "Change the rule" after a create hands off to the Editor. A delete is never used to change, rename or rebuild a segment. | A new id silently breaks every surface pointed at the old one. |
 
 ## How the files fit
 
@@ -120,6 +108,7 @@ Load order for every run: `references/tool-map.md` before the first tool call; `
 - `references/rule-readback.md`: the plain-language grammar for X04, the operator vocabulary, category codes, empty-value behaviour, typed values and dates, and the segment naming convention. Read before building or showing any rule.
 - `references/builder.md`, `references/cohort-presets.md`, `references/editor.md`: one per write intent. Read the one the router picks, and only that one, together with `references/write-checks.md` (the DO NOT list and checklist items for drafts and writes).
 - `references/explainer.md`: the Explainer intent, with its own DO NOT list and checklist. Read it when the router picks Explainer.
+- `references/delete.md`: the Delete intent, with its own rules and checklist. Read it when the router picks Delete.
 - `templates/`: the output for each intent, with a filled example. Read the template for a kind of reply before writing the first reply of that kind in a run (the after-save layout before the first after-save reply, and so on): a reference file names a layout without showing all of it. Layout, section order and table columns are fixed; only the values and the free-text note lines vary. The templates are written in the Output conventions and add nothing to them: there is one presentation spec, and it is `references/output-conventions.md`. A request for a different format (CSV, one-liner) changes layout only; every required element stays. DO NOT return raw tool output in place of a template.
 
 ## Intent router (REQUIRED before any tool call)
@@ -129,12 +118,13 @@ Every intent also reads `references/output-conventions.md` before its first repl
 | Prompt contains | Intent | Read next | Writes |
 | --- | --- | --- | --- |
 | "what segments is [person] in", "is [person] in [segment]", "why is / isn't [person] in [segment]", "why didn't [person] get [email]", "why is [person] seeing [content]", "when was [person] removed / added", "who added [person] to [segment]", "was [person] ever in [segment]" | **Explainer** | `references/explainer.md` | none |
-| "who is in [segment]", "list the members of [segment]", "how many people are in [segment]" (a segment named, no attendee named, not a cohort this run just built) | **Member count** | this file, section below | none |
+| "who is in [segment]", "list the members of [segment]", "how many people are in [segment]" (a segment named, no attendee named) | **Member count** | this file, section below | none |
 | "create / set up / make / build a segment", "segments for [groups]", "a segment of everyone from [companies]", "put these people in a segment", "is there a [X] segment? if not create one", a pasted audience brief | **Builder** | `references/builder.md`, `references/write-checks.md` | create |
 | "hasn't picked / selected any sessions", "empty agenda", "enrolled but hasn't attended / shown up", "skipping sessions", "post-event segments", "participants and no-shows", "who came and who didn't", "no-show segment for the follow-up" | **Cohort** | `references/cohort-presets.md`, `references/write-checks.md` | create |
 | "fix / change / update / narrow / widen the rule", "[segment] is missing [group]", "exclude [type] from [segment]", "add [person] to [segment]", "remove [people] from [segment]", "take [person] out of [segment]" | **Editor** | `references/editor.md`, `references/write-checks.md` | update |
+| "delete [segment]", "get rid of the [segment] segment" (a segment named, no attendee named) | **Delete** | `references/delete.md` | delete |
 
-Precedence when two rows match: a named existing segment plus a change verb is Editor, not Builder. A session or check-in condition with no segment named is Cohort, not Builder. "Is there already a [X] segment? If not, create one" is Builder (it runs the X11 check first). A named person plus a question about their membership is Explainer, even when the segment is one the skill just created or edited. A named segment with no person and no change verb is Member count.
+Precedence when two rows match: a named existing segment plus a change verb is Editor, not Builder. A session or check-in condition with no segment named is Cohort, not Builder. "Is there already a [X] segment? If not, create one" is Builder (it runs the X11 check first). A named person plus a question about their membership is Explainer, even when the segment is one the skill just created or edited. A named segment with no person and no change verb is Member count. "Remove Jordan from VIP Guests" or "delete the Title condition" is Editor, not Delete: Delete removes the segment itself.
 
 ## Common steps
 
@@ -158,20 +148,21 @@ Every intent runs Step 1. Steps 2 and 3 run when the intent's file says so.
 Rules:
 
 - MC01: the count, type and status come from `get_segment`. An `EVALUATING` segment's count is "so far, not final" (X05).
-- MC02: never list members, and never build a list from `find_attendees`, a registration report or any other tool (Optional tools). The names are in Cvent.
-- MC03: a cohort this run just created is not this intent; its member preview belongs to Cohort C8.
+- MC02: never list members, and never build a list from `find_attendees`, a registration report or any other tool. The names are in Cvent.
+- MC03: a cohort this run just created gets the same reply: the count and the link, never a list.
 
 ## DO NOT
 
-These apply to every intent. The Explainer's list is at the end of `references/explainer.md`; the Builder, Cohort and Editor list is in `references/write-checks.md`. Each applies in full.
+These apply to every intent. The Explainer's list is at the end of `references/explainer.md`; the Delete rules are in `references/delete.md`; the Builder, Cohort and Editor list is in `references/write-checks.md`. Each applies in full.
 
 - DO NOT call any write tool before an unambiguous "yes" to a complete draft in the immediately preceding turn.
 - DO NOT audit, health-check or compare an event's segments as a set, and DO NOT read every segment in an event to answer such a request. Decline with the Out-of-scope line and make no tool call.
-- DO NOT create a segment when a lookup finds none, and DO NOT call `delete_segment` for any reason other than undoing a manual segment this run created whose member add failed.
+- DO NOT create a segment when a lookup finds none.
+- DO NOT call `delete_segment` except in the Delete intent, after a "yes" to its preview, or for the Builder's undo (X12). DO NOT delete a segment to change or rebuild it, or one the planner did not name.
 - DO NOT report a count without its timestamp and timezone, or report `EVALUATING` as a final 0.
 - DO NOT write a segment's status without its icon (`✅ Ready`, `⏳ Evaluating since [time]`, `⛔ Last evaluation failed`), put it in the header or a sentence in place of the status line, or leave the status line out of a reply about a segment this run created or whose rule it saved, including a re-check that finds the segment Ready (Output conventions, rule 4).
 - DO NOT show attendee fields a template does not call for.
-- DO NOT create a manual segment, or attempt a member add or remove, while `update_segment_members` is not in the connection.
+- DO NOT list, preview or name a segment's members in any reply, a cohort reply included, and DO NOT call `list_segment_members`.
 - DO NOT describe a segment as active or inactive, even when a tool result uses those words. Segments have no such status.
 - DO NOT act on a name that matched more than one attendee, event, segment or field.
 - DO NOT retry `RULES_LOCKED` or `SEGMENT_BUSY` in a loop, retry `SEARCH_ERROR` more than once, or retry a write after a timeout without first reading the segment back.
@@ -183,12 +174,12 @@ These apply to every intent. The Explainer's list is at the end of `references/e
 
 ## Final verification checklist (MANDATORY — COMPLETE BEFORE ANY OUTPUT)
 
-Run this list, then the one at the end of the intent's own file (`references/explainer.md` or `references/write-checks.md`).
+Run this list, then the one at the end of the intent's own file (`references/explainer.md`, `references/delete.md` or `references/write-checks.md`).
 
-- ☐ `references/tool-map.md` was read before the first tool call; `references/output-conventions.md` was read before the first reply; the intent's reference file (and `references/write-checks.md` for a write intent) was read before its first step; `references/rule-readback.md` was read before any rule was built or shown; the template for this kind of reply was read before the first reply of that kind.
+- ☐ `references/tool-map.md` was read before the first tool call; `references/output-conventions.md` was read before the first reply; the intent's reference file (and `references/write-checks.md` for Builder, Cohort or Editor) was read before its first step; `references/rule-readback.md` was read before any rule was built or shown; the template for this kind of reply was read before the first reply of that kind.
 - ☐ **Status line.** Every reply about a segment this run created or whose rule it saved, and every re-check of one, has the status line directly under the header (one segment) or a filled Status cell on every row (several), in one of the three forms in rule 4, starting with ✅, ⏳ or ⛔. No status is given as a word alone, in the header, or in a sentence ("shows Ready", "re-evaluating since"). A Failed status has its sentence.
 - ☐ Out-of-scope requests were declined with no tool call; a member-list request got the Member count reply, not a decline and not a list.
-- ☐ No step that needs an optional tool ran without that tool in the connection, and no manual segment was created without `update_segment_members`.
+- ☐ A segment was deleted only in the Delete intent after a "yes" to its preview, or as the Builder's undo (X12); the after-delete reply has no segment link and no status line.
 - ☐ Step 1 produced exactly one event id, or stopped with a candidate list or the zero-result line; `event_details` supplied the timezone used in every timestamp.
 - ☐ No attendee, segment, event or field candidate was auto-selected.
 - ☐ Every amount and count shown has thousands separators and no added currency sign; nothing sent ahead of the reply names a file, template, step or lookup, reports a finding, or mentions saving or confirming.

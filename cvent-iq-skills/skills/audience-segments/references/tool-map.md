@@ -9,19 +9,16 @@ Each tool's served input schema is the contract. Where a shape in this file diff
 | Server | Tools | Scope |
 | --- | --- | --- |
 | universal-attendee-segments `/public/mcp` | `list_event_segments`, `search_segments_by_name`, `get_segment`, `list_attendee_segments`, `explain_segment_association`, `list_segment_rule_fields`, `list_segment_rule_field_values` | `event/audience-segments:read` |
-| same | `create_segment`, `update_segment_rules` | `event/audience-segments:write` |
-| same, **optional** (not in every connection) | `list_segment_members` (read); `update_segment_members`, `delete_segment` (write) | as above |
+| same | `create_segment`, `update_segment_rules`, `update_segment_members`, `delete_segment` | `event/audience-segments:write` |
 | public-mcp (attendee management) | `find_events`, `event_details` | `event/events:read` |
 | same | `find_attendees`, `attendee_details` | `event/attendees:read` |
 | Event Insights | `get_registration_summary` | registration insights read |
-
-Check the session's tool list by name before any step that needs an optional tool (SKILL.md, Optional tools).
 
 All calls carry the planner's JWT. Event visibility is checked on every call and every page. A hidden event returns the same error as a missing one.
 
 ## Shared shapes
 
-**Request envelope.** Every segment tool and rule discovery tool takes its arguments inside one top-level `request` object, and nothing else is allowed at the top level: `{ request: { eventId, segmentId } }`. The argument shapes in those two sections show the contents of `request`. The count tools use the same envelope and show it in full. For an optional tool, read its served schema when it is in the connection.
+**Request envelope.** Every segment tool and rule discovery tool takes its arguments inside one top-level `request` object, and nothing else is allowed at the top level: `{ request: { eventId, segmentId } }`. The argument shapes in those two sections show the contents of `request`. The count tools use the same envelope and show it in full.
 
 ```text
 Rules     = { match: ALL | ANY, conditions: [Condition] }        1 to 5 conditions, one match for all
@@ -43,16 +40,16 @@ Error     = { reason, message, suggestedNextStep, conditionErrors?: [{conditionI
 | --- | --- | --- |
 | `PERMISSION_DENIED` | No segment or event access | Stop. Say segment permission is missing (X09). Offer no other route. |
 | `VALIDATION_FAILED` | Bad input, or event, attendee or field not found. On a rule write, `conditionErrors` lists every failing condition. | Rule write: fix every listed condition in one retry, show the planner what changed, and re-confirm before saving. Stale cursor: restart from the first page. Anything else: stop and say what was not found. |
-| `SEGMENT_NOT_FOUND` | The `segmentId` is wrong (`get_segment`, `update_segment_rules`). | Do not retry the same id. Find the segment again with `search_segments_by_name` and continue with the id it returns. If the search finds nothing, handle it as a segment that was not found (Common Step 2). |
+| `SEGMENT_NOT_FOUND` | The `segmentId` is wrong (`get_segment`, `update_segment_rules`, `delete_segment`). | Do not retry the same id. Find the segment again with `search_segments_by_name` and continue with the id it returns. If the search finds nothing, handle it as a segment that was not found (Common Step 2). On a delete: `references/delete.md`, Errors. |
 | `NOT_RULE_BASED` | `update_segment_rules` was called on a `MANUAL` segment, which has no rule to edit. | Do not retry. Nothing was saved. Give the Editor's reply for a rule edit on a manual segment (`editor.md`, SE06). |
 | `SEARCH_ERROR` | A backing service failed or validation passed 10 s | Retry the same call once. Then stop and report. After a write timeout, call `get_segment` before retrying: if the saved rules match the draft, the save went through. |
-| `RULES_LOCKED` | Segment is evaluating; rules can't change (30 s to 3 min) | Do not retry in a loop. Tell the planner the segment is evaluating and to ask again shortly. |
+| `RULES_LOCKED` | Segment is evaluating; its rules can't change and it can't be deleted (30 s to 3 min) | Do not retry in a loop. Tell the planner the segment is evaluating and to ask again shortly. |
 | `NAME_EXISTS` | Segment name taken in this event | Never create under another name silently. Show the existing segment (via `search_segments_by_name` + `get_segment`) and offer reuse or a new name. |
 | `LIMIT_REACHED` | Event at its segment limit (create), or attendee at the per-attendee segment limit (member add, under `failed[]`) | Stop that item. Say which limit. |
-| `RULES_NOT_ENABLED` | Event can't use rule-based segments | Say so. Offer a manual segment from a list only when `update_segment_members` is in the connection; otherwise say it can be built as a manual segment in Cvent. |
+| `RULES_NOT_ENABLED` | Event can't use rule-based segments | Say so. Offer the same group as a manual segment from a list. |
 | `SEGMENT_BUSY` | Earlier member change still applying | Ask the planner to try again shortly. |
 | `SEGMENT_MAY_EXIST` | `create_segment` saved the segment, rule save failed, delete failed | Call `search_segments_by_name` with the draft name. If found, save the rules with `update_segment_rules`. Do not call `create_segment` again. |
-| `LINKEDIN_CONNECTED` | Segment can't be deleted | Only reachable from undo; report and stop. |
+| `LINKEDIN_CONNECTED` | The segment is connected to LinkedIn and can't be deleted | Nothing was deleted. Say so and stop; never retry. |
 
 Connection error, auth failure or no response at all: the SKILL.md connection check. A permission error on one tool is not a connection failure.
 
@@ -79,7 +76,7 @@ Partial, case-insensitive, ordered by name. Returns no count or status: call `ge
 
 - Manual segments and rule-based segments with no saved rule return no `rules`; status `READY`.
 - `rulesLastModified` is also the time the current evaluation started. Read "evaluating since" from it.
-- `status` is `READY`, `EVALUATING` or `FAILED`. How it is shown to the planner: references/output-conventions.md, rule 4, "The status line".
+- `status` is `READY`, `EVALUATING` or `FAILED`. How it is shown to the planner: Output conventions, rule 4, "The status line".
 - `rules` becomes valid `update_segment_rules` input by dropping `fieldLabel` and reducing each value to its `id`. Operators already read as the write tools take them (`IsTrue`, `IsFalse`, not `Equals`).
 - A condition whose field or value no longer exists is returned as saved; it fails validation on write with a `ConditionError`.
 - No change token. The Editor re-reads `rulesLastModified` immediately before saving (SE04, best effort).
@@ -103,17 +100,7 @@ Partial, case-insensitive, ordered by name. Returns no count or status: call `ge
 - `RULES_LOCKED` while evaluating, before any change. No version check: two saves at once, last wins.
 - `SEARCH_ERROR` after the game update succeeded and the document write failed: the game holds the new rule, `get_segment` shows the old. Repeating the call after evaluation ends writes both; the skill tells the planner to confirm the save again once the segment is ready.
 
-### list_segment_members
-
-**Optional tool: not in every connection.** Use only when the tool is in the connection.
-
-`{ eventId, segmentId, limit? ≤25, cursor? }` → `data: [{ attendeeId, name, email }], Page`
-
-Ordered by last name, then first name. No registration type, confirmation number or registration date; the Cohort intent enriches the 25 shown with one `attendee_details` call.
-
 ### update_segment_members
-
-**Optional tool: not in every connection.** Use only when the tool is in the connection.
 
 `{ eventId, segmentId, add?: [attendeeId] ≤200, remove?: [attendeeId] ≤200 }` → `{ added[], alreadyMember[], removed[], notMember[], failed: [{ attendeeId, reason }] }`
 
@@ -121,11 +108,11 @@ Manual segments only. `failed[].reason` `LIMIT_REACHED` means that attendee is a
 
 ### delete_segment
 
-**Optional tool: not in every connection.** Use only when the tool is in the connection.
-
 `{ eventId, segmentId }` → `{ segmentId, name }`
 
-The skill calls it only to undo a manual segment this run created whose member add then failed. A freshly created rule-based segment is `EVALUATING`, so delete returns `RULES_LOCKED`; `create_segment` already cleans up its own failures. Never called for a planner's delete request (out of scope).
+- Removes the segment, its rules and its membership for good. Attendees are not deleted. Anything that targets the segment (emails, notifications, sessions, website widgets, Attendee Hub pages) loses that targeting, and no tool reports where a segment is used.
+- Called only in the Delete intent, after a "yes" to the preview (`references/delete.md`), and for the Builder's undo (X12).
+- An `EVALUATING` segment returns `RULES_LOCKED`, so a freshly created rule-based segment can't be deleted until it is ready. Repeating the call returns `SEGMENT_NOT_FOUND`; after a timeout, call `get_segment` first.
 
 ### list_attendee_segments
 
@@ -197,8 +184,7 @@ No filters returns every non-deleted event, oldest-modified first, so always pas
 
 Names beyond those seen on a live record come from the Attendee Management Tool Reference (`attendee_details`); the tables below say which rows have been seen live.
 
-- Full record, no field filter, tagged Full PII. The skill calls it in two places and shows only the fields each one names (X10).
-- **Cohort C8:** registration type, confirmation number and `registeredAt` for the 25 members shown.
+- Full record, no field filter, tagged Full PII. The skill calls it in one place and shows only the fields it names (X10).
 - **Explainer record check (E5b, EX13):** one call with the one attendee id, for a named rule-based segment whose rule has a checkable field.
 - An invitee who has not registered comes back with `status` and `contact` only: no `registrationType`, `admissionItem`, `registeredAt` or `answers`. A missing `registrationType` means the attendee has no registration type, not that the read failed. Any other field that is absent means the attendee has no value for it.
 
@@ -285,4 +271,4 @@ A `Spec` row is built from the reference, not from a live record. Before a concl
 - Called only at Builder B7 and Cohort C7: after a create, or after the planner chooses to reuse an existing cohort segment. Never before a draft, and nothing from it appears on a draft.
 - Never conclude from the snapshot that a rule on Invitee status will match nobody, or that a new segment will be empty. A segment's count comes from `get_segment` after it is created.
 
-DO NOT use `get_segment_registrant_summary` or `list_registrations` for a segment's count, as a member list, or to report who is in a segment: neither is part of this skill. A segment's count comes from `get_segment`. `list_registrations` returns Accepted registrants only unless a status is asked for by name, and a segment can hold people of any status.
+DO NOT use `list_segment_members`, `get_segment_registrant_summary` or `list_registrations` for a segment's count, as a member list, or to report who is in a segment: none of them is part of this skill. A segment's count comes from `get_segment`. `list_registrations` returns Accepted registrants only unless a status is asked for by name, and a segment can hold people of any status.

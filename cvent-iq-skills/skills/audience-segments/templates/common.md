@@ -1,6 +1,6 @@
 # Common templates
 
-The output conventions every reply follows are in references/output-conventions.md. They are not repeated here. This file holds the shared layouts: candidate lists, clarifying questions, lock lines and the line for optional tools.
+The output conventions every reply follows are in references/output-conventions.md. They are not repeated here. This file holds the shared layouts: candidate lists, clarifying questions and lock lines.
 
 ## Candidate list (Common Step 1, several events)
 
@@ -74,10 +74,10 @@ I can help with segments in Annual Summit 2026 in a few ways. Which do you mean?
 1. Find out which segments Jordan is in, and why
 2. Create a new segment
 3. Create a segment from activity (no sessions, not attended, participants and no-shows)
-4. Change an existing segment's rules
+4. Change an existing segment's rules or members
 ```
 
-Keep the event and any person or segment named in the prompt for the chosen intent. Option 4 reads `Change an existing segment's rules or members` only when `update_segment_members` is in the connection.
+Keep the event and any person or segment named in the prompt for the chosen intent. Deleting is not offered here: a delete request names its verb, so it never reaches this question.
 
 ## Segment for an email or content (Explainer E4)
 
@@ -111,11 +111,3 @@ Try again?
 ```
 
 Read the segment again only when the planner picks the first option. Never loop.
-
-## Line for optional tools
-
-```
-Adding or removing specific people in a segment isn't available here yet. You can do it in Cvent under Audience Segments. If a rule can describe these people (a company, a registration type, an answer), tell me and I'll build a rule-based segment instead.
-```
-
-This is the whole reply to a people-list or member-edit request while `update_segment_members` is not in the connection. While `list_segment_members` is not in the connection, a cohort reply leaves the member table out and puts no line in its place.

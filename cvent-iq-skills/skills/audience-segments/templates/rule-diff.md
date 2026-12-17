@@ -66,7 +66,7 @@ Save this change?
 
 ## After save (R7)
 
-Every after-save reply, and every re-check of one, has the status line directly under the header, starting with its icon: `⏳ Evaluating since [time]`, `✅ Ready · As of [time]` or `⛔ Last evaluation failed · As of [time]` (references/output-conventions.md, rule 4, "The status line"). It is never dropped, never written as the word alone, and never moved into the header or a sentence.
+Every after-save reply, and every re-check of one, has the status line directly under the header, starting with its icon: `⏳ Evaluating since [time]`, `✅ Ready · As of [time]` or `⛔ Last evaluation failed · As of [time]` (Output conventions, rule 4, "The status line"). It is never dropped, never written as the word alone, and never moved into the header or a sentence.
 
 Still evaluating after the one automatic re-check:
 

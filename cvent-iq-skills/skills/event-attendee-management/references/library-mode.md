@@ -1,19 +1,21 @@
 # Library mode
 
-Another Cvent workflow skill invokes this skill to resolve an event and its attendees before doing its own work. Read this file when the caller passes `event_identifier`. This file defines the contract and how each Resolution step outcome maps to the output. SKILL.md defines the steps.
+Another Cvent workflow skill invokes this skill to resolve an event and its attendees before doing its own work. Read this file when the caller supplies `event_identifier`. This file defines the contract and how each Resolution step outcome maps to the output. SKILL.md defines the steps.
 
 Library mode is read-only. It MUST NOT call any write tool: `update_contact`, `create_contact`, `create_invitee`, `update_attendee_registration`, `update_attendee`, `delete_attendee`, `update_participation_status`, `transfer_registration`, `create_session_registration` or `delete_session_registration`. It does not fetch update context. A caller that needs to change an attendee, contact or session MUST hand the user to direct mode (Patterns 2 to 8), where the preview-and-confirm gate applies. A caller MUST NOT call a write tool itself with records this skill returned.
 
 ## Contract
 
-A calling skill MUST invoke this skill instead of calling `find_events` or `find_attendees` itself, and MUST pass:
+A calling skill MUST invoke this skill instead of calling `find_events` or `find_attendees` itself, and MUST supply these inputs:
 
 | Input | Required | Accepted values |
 | --- | --- | --- |
 | `event_identifier` | Yes | An event ID or an event name |
 | `attendee_filter` | No | Any combination of `company` (one string, or a list of up to 5 strings), `email`, `name`, `title`, `checkedIn`, `registrationStatus` (array), `registrationType` (name string) |
-| `cursor` | No | The `next_cursor` value from a previous invocation with the same event and filter |
+| `cursor` | No | The `next_cursor` page marker returned in this conversation by a previous invocation with the same event and filter |
 | `cursor_company` | No | The `next_cursor_company` value from that same previous invocation. Required with `cursor` when the filter has 2 or more company values |
+
+**About `cursor`.** `cursor` and `next_cursor` are opaque pagination markers. The Cvent MCP server returns them as `nextCursor` in a `find_attendees` response, and they only point to the next page of results. They are not credentials, API keys or tokens. This skill MUST NOT read a cursor, or any other value, from the user's machine, files, environment variables or config. It only uses a cursor that a Cvent tool returned earlier in the same conversation.
 
 An empty `attendee_filter` is allowed in library mode (a caller may need the full roster). The page limit keeps the fetch bounded.
 
@@ -29,7 +31,7 @@ An empty `attendee_filter` is allowed in library mode (a caller may need the ful
 | --- | --- |
 | Any STOP in Steps 1–3 | Fill `event` as far as it resolved; set the rest to `null`. `attendees`, `by_company`, and `near_matches` empty. `notes` holds the stop message plus any lines already added before the STOP. |
 | Step 1 candidate handling | `event.id` = `null`, every sorted candidate row in `event.candidates`. DO NOT run Step 2. |
-| Step 2 page limit reached | Set `next_cursor` to the last `nextCursor` value and `next_cursor_company` to the cursor company (or `null` when there is no company filter). Add this line to `notes`: `Page limit reached after [pages] pages ([N] attendees). More attendees match; pass next_cursor as cursor to continue.` When company values were not yet searched, also add: `Not yet searched: [company list]. They run after the cursor company on resume.` Continue to Step 3 with the records fetched. |
+| Step 2 page limit reached | Set `next_cursor` to the last `nextCursor` value and `next_cursor_company` to the cursor company (or `null` when there is no company filter). Add this line to `notes`: `Page limit reached after [pages] pages ([N] attendees). More attendees match. To get the next page, call this skill again with cursor set to the next_cursor value from this result.` When company values were not yet searched, also add: `Not yet searched: [company list]. They run after the cursor company on resume.` Continue to Step 3 with the records fetched. |
 | Step 2 capped with no cursor | Set `next_cursor` and `next_cursor_company` to `null`. Add this line to `notes`: `Result capped after [N] attendees and Cvent returned no cursor. Narrow attendee_filter to get the rest.` Continue to Step 3 with the records fetched. |
 | Step 2 near matches found | One `near_matches` entry per near-match attendee. |
 | Step 2 zero attendees with a `company` filter | `attendees` empty, `near_matches` filled if any, every Step 2 note line in `notes`. |

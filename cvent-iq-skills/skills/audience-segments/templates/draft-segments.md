@@ -21,7 +21,7 @@ Create this segment? It'll be available to use in the event right away. The memb
 3. Edit conditions
 ```
 
-- The layout follows references/output-conventions.md, rules 1, 3, 4 and 6. The table comes straight after line 2, and every Field cell has the kind of field in brackets after the label.
+- The layout follows Output conventions, rules 1, 3, 4 and 6. The table comes straight after line 2, and every Field cell has the kind of field in brackets after the label.
 - A `**Your call:**` line goes under the paragraph below the table, with its own option in the closing question, between the "yes" and `Change the name` (see the example in references/output-conventions.md).
 - The two sentences after `Create this segment?` are shown on the first draft of a new segment in a conversation. A later draft ends with the question alone.
 - A Cohort draft has no preset option: planners don't know presets exist, so the closing options are the standard ones.
@@ -86,15 +86,13 @@ Create these 3 segments? They'll be available to use in the event right away. Me
 3. Drop or change one
 ```
 
-- One header and one closing question for the whole batch, and between them one block per segment, in draft order, as references/output-conventions.md, rule 3, gives it: never a combined table, a `Who's in` column or a Rule cell. A segment with one condition and nothing to add has no paragraph.
+- One header and one closing question for the whole batch, and between them one block per segment, in draft order, as Output conventions, rule 3, gives it: never a combined table, a `Who's in` column or a Rule cell. A segment with one condition and nothing to add has no paragraph.
 - A note about one segment is one more sentence in that segment's paragraph (`Either registration type qualifies.`).
 - `Change a name` and `Drop or change one` take the place of `Change the name` and `Edit conditions`.
 
 When a proposed name matches an existing segment, add one sentence after line 2: `"VIPs" matches an existing segment, "VIP Attendees" (rule-based, 37 members).` The closing question then offers `Use "VIP Attendees"` and `Create a new one anyway`. When nothing matches, say nothing about it. A condition that can't be built is said in a bullet on a one-segment draft, and in that segment's paragraph on a draft of several: `"Not attended" can't be used in this event, so that condition is left out.` · `Travel isn't on for this event, so the hotel condition is left out.`
 
 ## Draft, manual segment (people list)
-
-Only when `update_segment_members` is in the connection. Otherwise the reply is the member line in `templates/common.md` and nothing else.
 
 ```
 ✏️ **Draft manual segment**
@@ -159,9 +157,9 @@ What next?
 2. I'm done
 ```
 
-Each segment name is the link to that segment in Cvent (rule 9). Every row has a Status cell, and every Status cell starts with its icon: `✅ Ready`, `⏳ Evaluating since [time]` or `⛔ Last evaluation failed` (references/output-conventions.md, rule 4, "The status line"). The icon is never dropped and the cell is never left empty or written as the word alone. A row that is evaluating already shows its time in the Status cell, so the reply has no separate `As of` line; when every row is Ready, put `As of 10:06 AM IST` on the line under the header. The Evaluating sentence is shown once, under the table, whenever a row is evaluating.
+Each segment name is the link to that segment in Cvent (rule 9). Every row has a Status cell, and every Status cell starts with its icon: `✅ Ready`, `⏳ Evaluating since [time]` or `⛔ Last evaluation failed` (Output conventions, rule 4, "The status line"). The icon is never dropped and the cell is never left empty or written as the word alone. A row that is evaluating already shows its time in the Status cell, so the reply has no separate `As of` line; when every row is Ready, put `As of 10:06 AM IST` on the line under the header. The Evaluating sentence is shown once, under the table, whenever a row is evaluating.
 
-When every segment is ready, the reply ends after the table and any bullets. There is no `Next:` line and no suggestion about where to use the segments (references/output-conventions.md, rule 6).
+When every segment is ready, the reply ends after the table and any bullets. There is no `Next:` line and no suggestion about where to use the segments (Output conventions, rule 6).
 
 One segment: no table.
 
@@ -209,7 +207,7 @@ Neither layout shows the event's registrant total or the segment's share of it, 
 
 A count that needs a second look gets a bullet under `**Also true of these segments**`: `Speakers and VIPs has 0 members: nobody matches this rule yet.` · `APAC Partners matches every registrant, so it isn't narrowing anything.`
 
-## After create, cohort (Cohort C7 to C9)
+## After create, cohort (Cohort C7 to C8)
 
 ```
 **Created "No Sessions": 126 accepted registrants have no sessions on their agenda (23% of 548).**
@@ -218,18 +216,13 @@ A count that needs a second look gets a bullet under `**Also true of these segme
 
 [Open "No Sessions" in Cvent](https://segments.app.cvent.com/audiencesegment?evtstub=00000000-0000-0000-0000-000000000000&attendeeSegmentId=00000000-0000-0000-0000-000000000000)
 
-**First 25 of 126, by last name**
-| Name | Email | Reg type | Conf # |
-| --- | --- | --- | --- |
-| Amy Chen | a.chen@example.org | Standard Pass | AS1102 |
-| … | | | |
-
 People leave the segment as they enroll.
 ```
 
-Without `list_segment_members` in the connection, the `First 25 of 126` label and the member table are left out and nothing replaces them. The header, status line, segment link and closing line stay.
-
-Preset 2 adds its `**Timing:**` line above the member table (or above the closing line when there is no member table). A cohort keeps the share in its header because its rule is built on accepted registrants; that is the one after-create reply that names the total. Preset 3 shows two rows in an after-create table (segment names linked, no Share column) and adds a bullet: `486 + 62 = 548: every accepted registrant is in exactly one segment.` or the gap sentence: `486 + 37 = 523 of 548 accepted registrants so far; the gap closes when Segment 2: No-shows finishes evaluating.`
+- The reply is the header, the status line, the segment link and the closing sentence. There is no member table and no member names (`references/cohort-presets.md`, CB05).
+- The closing sentence is the preset's `Membership note` in planner words; the not-attended cohort reads `People leave the segment as they check in.` Preset 2 adds its `**Timing:**` line above it, and a sanity-check warning is a bullet under `**Also true of this segment**` in the same place.
+- Still evaluating: the one-segment Evaluating layout in "After create" above, with the count as "so far, not final".
+- A cohort keeps the share in its header because its rule is built on accepted registrants; that is the one after-create reply that names the total. Preset 3 shows two rows in an after-create table (segment names linked, no Share column) and adds a bullet: `486 + 62 = 548: every accepted registrant is in exactly one segment.` or the gap sentence: `486 + 37 = 523 of 548 accepted registrants so far; the gap closes when Segment 2: No-shows finishes evaluating.`
 
 ## Unsupported criteria (Builder SB08)
 
@@ -243,4 +236,4 @@ Two ways to get this segment. Which one?
 2. Use a list: paste the names or emails and I'll create a manual segment with them.
 ```
 
-With no matching field, option 1 is left out and the reply says `I didn't find a field that looks like it stores this.` While `update_segment_members` is not in the connection, option 2 reads `Use a list: build a manual segment from the names in Cvent under Audience Segments.`
+With no matching field, option 1 is left out and the reply says `I didn't find a field that looks like it stores this.`
